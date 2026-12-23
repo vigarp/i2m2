@@ -38,14 +38,14 @@ export default defineNuxtConfig({
       htmlAttrs: {
         lang: 'id'
       },
-      title: 'i2m2 · Indonesia Internet Metric Monitoring',
+      title: 'i2m2 · Indonesia Internet Metric Monitor',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         {
           name: 'description',
           content:
-            'Indonesia Internet Metric Monitoring (i2m2) — dashboard kesehatan internet Indonesia berbasis IODA (Georgia Tech) dan Cloudflare Radar untuk nasional, 33 provinsi, ISP, dan ASN.'
+            'Indonesia Internet Metric Monitor (i2m2) — proyek observasi independen kesehatan internet Indonesia berbasis sinyal publik IODA (Georgia Tech) dan Cloudflare Radar.'
         },
         { name: 'theme-color', content: '#2563eb' },
         { name: 'color-scheme', content: 'light dark' }

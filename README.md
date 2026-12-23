@@ -1,6 +1,6 @@
-# i2m2 — Indonesia Internet Metric Monitoring
+# i2m2 — Indonesia Internet Metric Monitor
 
-Dashboard pemantauan kesehatan internet Indonesia (**Indonesia Internet Metric Monitoring**) yang menggabungkan sinyal **IODA (Georgia Tech)** dan **Cloudflare Radar** untuk agregasi nasional, 33 provinsi, ISP, dan ASN.
+Proyek observasi independen (**Indonesia Internet Metric Monitor**) yang mengagregasi sinyal publik **IODA (Georgia Tech)** dan **Cloudflare Radar** untuk memantau kondisi jaringan internet Indonesia (nasional, 33 provinsi, ISP, dan ASN). Data bersifat indikatif, bukan laporan resmi ISP atau otoritas terkait.
 
 Live URL: https://i2m2.vigarp.web.id
 

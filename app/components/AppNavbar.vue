@@ -23,7 +23,7 @@ const ranges: Array<{ value: TimeRange; label: string }> = [
       <NuxtLink
         to="/"
         class="flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-(--accent) rounded-md min-w-0"
-        aria-label="Beranda i2m2 Indonesia Internet Metric Monitoring"
+        aria-label="Beranda i2m2 Indonesia Internet Metric Monitor"
       >
         <div
           class="flex items-center gap-1.5 px-2.5 py-1 bg-(--bg) border border-(--border) rounded-md group-hover:border-(--accent) transition-colors truncate"
@@ -31,7 +31,7 @@ const ranges: Array<{ value: TimeRange; label: string }> = [
           <span class="text-xs font-semibold text-(--accent) font-mono tracking-tight">i2m2</span>
           <span class="text-xs text-(--muted)" aria-hidden="true">•</span>
           <span class="text-xs font-semibold text-(--text) truncate">
-            Indonesia Internet Metric Monitoring
+            Indonesia Internet Metric Monitor
           </span>
         </div>
       </NuxtLink>
