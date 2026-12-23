@@ -1,0 +1,10 @@
+node_modules
+.nuxt
+.output
+.git
+.github
+coverage
+dist
+.env
+.env.*
+*.log

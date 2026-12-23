@@ -1,3 +1,1 @@
 telemetry.enabled=false
-telemetry.consent=0
-setups.@nuxt/test-utils="4.3.4"
