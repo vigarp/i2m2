@@ -269,6 +269,41 @@ function renderChart() {
   )
 }
 
+const MIN_ZOOM = 0.9
+const MAX_ZOOM = 8
+const ZOOM_STEP = 1.35
+
+function readCurrentZoom(): number {
+  const opt = chartInstance?.getOption() as { series?: Array<{ zoom?: number }> } | undefined
+  const z = opt?.series?.[0]?.zoom
+  return typeof z === 'number' && Number.isFinite(z) ? z : DEFAULT_ZOOM
+}
+
+function adjustZoom(factor: number) {
+  if (!chartInstance) return
+  const nextZoom = Number(
+    Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, readCurrentZoom() * factor)).toFixed(2)
+  )
+  chartInstance.setOption({
+    series: [{ zoom: nextZoom }]
+  })
+}
+
+function resetZoom() {
+  if (!chartInstance) return
+  const focusedView = props.selectedProvinceCode
+    ? provinceViewCache.get(props.selectedProvinceCode)
+    : undefined
+  chartInstance.setOption({
+    series: [
+      {
+        center: focusedView ? focusedView.center : undefined,
+        zoom: focusedView ? focusedView.zoom : DEFAULT_ZOOM
+      }
+    ]
+  })
+}
+
 const handleResize = () => {
   chartInstance?.resize()
 }
@@ -355,7 +390,74 @@ watch(
       </div>
     </div>
 
-    <div ref="chartRef" class="w-full h-72 sm:h-96 lg:h-auto lg:flex-1 lg:min-h-0" />
+    <div class="relative w-full h-72 sm:h-96 lg:h-auto lg:flex-1 lg:min-h-0">
+      <div ref="chartRef" class="w-full h-full" />
+
+      <fieldset
+        class="absolute right-3 bottom-3 z-10 flex flex-col rounded-lg border border-(--border) bg-(--surface)/90 backdrop-blur-xs shadow-sm overflow-hidden"
+        aria-label="Kontrol zoom peta"
+      >
+        <button
+          type="button"
+          class="size-7 inline-flex items-center justify-center text-(--muted) hover:text-(--accent) hover:bg-(--hover) transition-colors cursor-pointer border-b border-(--border)"
+          title="Perbesar peta"
+          aria-label="Perbesar peta"
+          @click="adjustZoom(ZOOM_STEP)"
+        >
+          <svg
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="size-7 inline-flex items-center justify-center text-(--muted) hover:text-(--accent) hover:bg-(--hover) transition-colors cursor-pointer border-b border-(--border)"
+          title="Perkecil peta"
+          aria-label="Perkecil peta"
+          @click="adjustZoom(1 / ZOOM_STEP)"
+        >
+          <svg
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="size-7 inline-flex items-center justify-center text-(--muted) hover:text-(--accent) hover:bg-(--hover) transition-colors cursor-pointer"
+          title="Reset tampilan peta"
+          aria-label="Reset tampilan peta"
+          @click="resetZoom"
+        >
+          <svg
+            class="size-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </fieldset>
+    </div>
 
     <div
       class="px-4 py-2.5 bg-(--bg) border-t border-(--border) flex flex-wrap items-center justify-between gap-2 text-xs text-(--muted)"

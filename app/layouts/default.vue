@@ -28,5 +28,6 @@ onMounted(() => {
       <slot />
     </main>
     <AppFooter />
+    <AppScrollToTop />
   </div>
 </template>
