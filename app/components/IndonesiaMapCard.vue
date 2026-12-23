@@ -94,7 +94,7 @@ function buildVisualMap(dim: MapDimension): Record<string, unknown> {
   }
 }
 
-function getProvinceMetricValue(p: ProvinceSummary, dim: MapDimension): number {
+function getProvinceMetricValue(p: ProvinceSummary, dim: MapDimension): number | null {
   if (dim === 'probingPct') return p.probingPct
   if (dim === 'bgpPct') return p.bgpPct
   if (dim === 'latency') return p.medianRtt
@@ -102,32 +102,43 @@ function getProvinceMetricValue(p: ProvinceSummary, dim: MapDimension): number {
   return p.health
 }
 
+function formatCount(val: number | null): string {
+  return val !== null ? val.toLocaleString('id-ID') : '—'
+}
+
+function formatPct(val: number | null): string {
+  return val !== null ? `${val}%` : '—'
+}
+
 function formatProvinceTooltip(p: ProvinceSummary, dim: MapDimension): string {
   const header = `<div style="font-weight:700;font-size:13px;margin-bottom:3px;">${p.name}</div>`
+  if (!p.hasData) {
+    return `${header}<div style="color:#94a3b8;">Memuat data live IODA...</div>`
+  }
   if (dim === 'probingPct') {
-    return `${header}<div>Active Probing Up: <b>${p.probingPct}%</b> (${p.probingCount.toLocaleString('id-ID')} /24s)</div>`
+    return `${header}<div>Active Probing Up: <b>${formatPct(p.probingPct)}</b> (${formatCount(p.probingCount)} /24s)</div>`
   }
   if (dim === 'bgpPct') {
-    return `${header}<div>BGP Visible: <b>${p.bgpPct}%</b> (${p.bgpCount.toLocaleString('id-ID')} /24s)</div>`
+    return `${header}<div>BGP Visible: <b>${formatPct(p.bgpPct)}</b> (${formatCount(p.bgpCount)} /24s)</div>`
   }
   if (dim === 'latency') {
-    return `${header}<div>Median RTT: <b>${p.medianRtt} ms</b></div>`
+    return `${header}<div>Median RTT: <b>${p.medianRtt !== null ? `${p.medianRtt} ms` : '—'}</b></div>`
   }
   if (dim === 'loss') {
-    return `${header}<div>Probe/Response Loss: <b>${p.lossPct}%</b></div>`
+    return `${header}<div>Probe/Response Loss: <b>${formatPct(p.lossPct)}</b></div>`
   }
-  const scoreColor = LEVEL_HEX[getHealthLevel(p.health)]
+  const scoreColor = p.health !== null ? LEVEL_HEX[getHealthLevel(p.health)] : '#94a3b8'
   const trafficRow =
     typeof props.downloadMbps === 'number' && props.httpDelta
       ? `<div>Traffic &amp; IQI (ID): <b>${props.downloadMbps} Mbps</b> • HTTP Δ: <b>${props.httpDelta}</b></div>`
       : ''
   return [
     header,
-    `<div>BGP: <b>${p.bgpPct}%</b> (${p.bgpCount.toLocaleString('id-ID')} /24s)</div>`,
-    `<div>Probing: <b>${p.probingPct}%</b> (${p.probingCount.toLocaleString('id-ID')} /24s)</div>`,
-    `<div>RTT &amp; Loss: <b>${p.medianRtt} ms</b> • Loss: <b>${p.lossPct}%</b></div>`,
+    `<div>BGP: <b>${formatPct(p.bgpPct)}</b> (${formatCount(p.bgpCount)} /24s)</div>`,
+    `<div>Probing: <b>${formatPct(p.probingPct)}</b> (${formatCount(p.probingCount)} /24s)</div>`,
+    `<div>RTT &amp; Loss: <b>${p.medianRtt !== null ? `${p.medianRtt} ms` : '—'}</b> • Loss: <b>${formatPct(p.lossPct)}</b></div>`,
     trafficRow,
-    `<div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.3);font-weight:700;font-size:13px;color:${scoreColor};">Health Score: ${p.health}/100</div>`
+    `<div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.3);font-weight:700;font-size:13px;color:${scoreColor};">Health Score: ${p.health !== null ? `${p.health}/100` : '—'}</div>`
   ].join('')
 }
 
@@ -217,15 +228,23 @@ function renderChart() {
     ? provinceViewCache.get(props.selectedProvinceCode)
     : undefined
 
-  const seriesData = props.provinces.map(p => ({
-    name: p.name,
-    value: getProvinceMetricValue(p, dim),
-    prov: p,
-    itemStyle:
-      props.selectedProvinceCode === p.code
-        ? { borderColor: selectedBorder, borderWidth: 2.2 }
-        : undefined
-  }))
+  const emptyAreaColor = isDark.value ? '#334155' : '#cbd5e1'
+
+  const seriesData = props.provinces.map(p => {
+    const val = getProvinceMetricValue(p, dim)
+    const isSelected = props.selectedProvinceCode === p.code
+    const hasVal = val !== null && p.hasData
+    return {
+      name: p.name,
+      value: hasVal ? val : undefined,
+      prov: p,
+      itemStyle: {
+        areaColor: hasVal ? undefined : emptyAreaColor,
+        borderColor: isSelected ? selectedBorder : borderColor,
+        borderWidth: isSelected ? 2.2 : 0.9
+      }
+    }
+  })
 
   chartInstance.setOption(
     {

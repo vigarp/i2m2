@@ -10,13 +10,59 @@ import type {
   TimeRange
 } from '~~/shared/types/health'
 
-const range = useState<TimeRange>('i2m2:range', () => '24h')
-const scope = ref<ScopeMode>('national')
-const entityId = ref<string>('ID')
-const activeTab = ref<DashboardTab>('overview')
-const activeKpi = ref<KpiKey>('health')
+const route = useRoute()
+const router = useRouter()
+
+const VALID_SCOPES: ScopeMode[] = ['national', 'province', 'isp', 'asn']
+const VALID_RANGES: TimeRange[] = ['24h', '48h', '7d']
+const VALID_TABS: DashboardTab[] = ['overview', 'regional-outages', 'asn-outages']
+const VALID_KPIS: KpiKey[] = ['health', 'bgp', 'probing', 'latency_loss', 'traffic_quality']
+
+function pickQuery<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T {
+  const val = typeof raw === 'string' ? raw : ''
+  return (allowed as readonly string[]).includes(val) ? (val as T) : fallback
+}
+
+const initialScope = pickQuery(route.query.scope, VALID_SCOPES, 'national')
+const initialRange = pickQuery(route.query.range, VALID_RANGES, '24h')
+const initialTab = pickQuery(route.query.tab, VALID_TABS, 'overview')
+const initialKpi = pickQuery(route.query.kpi, VALID_KPIS, 'health')
+const rawId = typeof route.query.id === 'string' ? route.query.id.trim() : ''
+const initialId =
+  initialScope === 'national'
+    ? 'ID'
+    : /^[a-zA-Z0-9_-]{1,32}$/.test(rawId)
+      ? rawId
+      : initialScope === 'province'
+        ? '1719'
+        : initialScope === 'isp'
+          ? 'telkom'
+          : '7713'
+
+const range = useState<TimeRange>('i2m2:range', () => initialRange)
+range.value = initialRange
+const scope = ref<ScopeMode>(initialScope)
+const entityId = ref<string>(initialId)
+const activeTab = ref<DashboardTab>(initialTab)
+const activeKpi = ref<KpiKey>(initialKpi)
 const subMetric = ref<MapSubMetric>('latency')
 const sortMode = ref<SortMode>('asc')
+
+watch(
+  [scope, entityId, activeKpi, activeTab, range],
+  () => {
+    const query: Record<string, string> = {}
+    if (scope.value !== 'national') {
+      query.scope = scope.value
+      query.id = entityId.value
+    }
+    if (activeKpi.value !== 'health') query.kpi = activeKpi.value
+    if (activeTab.value !== 'overview') query.tab = activeTab.value
+    if (range.value !== '24h') query.range = range.value
+    router.replace({ query })
+  },
+  { flush: 'post' }
+)
 
 const rangeOptions: Array<{ value: TimeRange; label: string }> = [
   { value: '24h', label: '24J' },
@@ -33,6 +79,50 @@ const { data: overview, pending } = await useFetch<OverviewResponse>('/api/healt
 })
 
 const { data: outages } = await useFetch<OutagesResponse>('/api/outages')
+
+const { data: liveProvincesData } = useFetch<{
+  fetchedAt: string
+  provinces: OverviewResponse['provinces']
+}>('/api/health/provinces', {
+  lazy: true,
+  server: false
+})
+
+const { data: liveAsnsData } = useFetch<{
+  fetchedAt: string
+  asns: OverviewResponse['asns']
+}>('/api/health/asns', {
+  lazy: true,
+  server: false
+})
+
+const mergedProvinces = computed(() => {
+  const base = overview.value?.provinces ?? []
+  const liveList = liveProvincesData.value?.provinces
+  if (!liveList || liveList.length === 0) return base
+
+  const liveMap = new Map(liveList.map(p => [p.code, p]))
+  return base.map(p => {
+    if (scope.value === 'province' && p.code === entityId.value && p.hasData) {
+      return p
+    }
+    return liveMap.get(p.code) ?? p
+  })
+})
+
+const mergedAsns = computed(() => {
+  const base = overview.value?.asns ?? []
+  const liveList = liveAsnsData.value?.asns
+  if (!liveList || liveList.length === 0) return base
+
+  const liveMap = new Map(liveList.map(a => [a.code, a]))
+  return base.map(a => {
+    if (scope.value === 'asn' && a.code === entityId.value && a.hasData) {
+      return a
+    }
+    return liveMap.get(a.code) ?? a
+  })
+})
 
 function onScopeChange(nextScope: ScopeMode) {
   scope.value = nextScope
@@ -245,9 +335,9 @@ const cfUpdatedTitle = computed(() => {
       <ScopeFilterBar
         :scope="scope"
         :entity-id="entityId"
-        :provinces="overview.provinces"
+        :provinces="mergedProvinces"
         :isps="overview.isps"
-        :asns="overview.asns"
+        :asns="mergedAsns"
         @update:scope="onScopeChange"
         @update:entity-id="val => (entityId = val)"
       />
@@ -287,7 +377,7 @@ const cfUpdatedTitle = computed(() => {
               <ClientOnly>
                 <SpeedComparisonCard
                   v-if="activeKpi === 'traffic_quality' || scope === 'isp' || scope === 'asn'"
-                  :asns="overview.asns"
+                  :asns="mergedAsns"
                   :scope="scope"
                   :active-kpi="activeKpi"
                   :sub-metric="subMetric"
@@ -303,7 +393,7 @@ const cfUpdatedTitle = computed(() => {
                 />
                 <IndonesiaMapCard
                   v-else
-                  :provinces="overview.provinces"
+                  :provinces="mergedProvinces"
                   :active-kpi="activeKpi"
                   :sub-metric="subMetric"
                   :selected-province-code="scope === 'province' ? entityId : null"
@@ -321,8 +411,8 @@ const cfUpdatedTitle = computed(() => {
                 :sub-metric="subMetric"
                 :scope="scope"
                 :entity-id="entityId"
-                :provinces="overview.provinces"
-                :asns="overview.asns"
+                :provinces="mergedProvinces"
+                :asns="mergedAsns"
                 :sort-mode="sortMode"
                 @update:sort-mode="val => (sortMode = val)"
                 @select-province="selectProvince"
@@ -385,6 +475,8 @@ const cfUpdatedTitle = computed(() => {
             <CloudflareRadarCard
               :metrics="overview.metrics"
               :traffic="overview.radarTraffic"
+              :insights="overview.radarInsights"
+              :ddos="overview.radarDdos"
               :is-live="overview.dataSource.cfRadarLive"
             />
           </ClientOnly>
@@ -398,6 +490,8 @@ const cfUpdatedTitle = computed(() => {
       mode="regional"
       :regional-items="outages.regional"
       :asn-items="outages.asn"
+      :bgp-events="outages.bgpEvents"
+      :radar-outages="outages.radarOutages"
       @select-province="selectProvince"
       @select-asn="selectAsn"
     />
@@ -408,6 +502,8 @@ const cfUpdatedTitle = computed(() => {
       mode="asn"
       :regional-items="outages.regional"
       :asn-items="outages.asn"
+      :bgp-events="outages.bgpEvents"
+      :radar-outages="outages.radarOutages"
       @select-province="selectProvince"
       @select-asn="selectAsn"
     />

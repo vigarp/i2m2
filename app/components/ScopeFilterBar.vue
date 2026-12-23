@@ -163,7 +163,7 @@ const onSelectChange = (event: Event) => {
     >
       <template v-if="scope === 'province'">
         <option v-for="p in sortedProvinces" :key="p.code" :value="p.code">
-          {{ p.name }} ({{ p.health }}/100)
+          {{ p.health !== null ? `${p.name} (${p.health}/100)` : p.name }}
         </option>
       </template>
       <template v-else-if="scope === 'isp'">

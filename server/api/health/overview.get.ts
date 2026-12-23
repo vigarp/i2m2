@@ -5,13 +5,19 @@ import {
   INDONESIA_PROVINCES
 } from '../../../shared/constants/indonesia'
 import {
+  fetchCloudflareRadarDdosTimeseries,
+  fetchCloudflareRadarHttpInsights,
   fetchCloudflareRadarHttpTimeseries,
+  fetchCloudflareRadarSecurity,
   fetchCloudflareRadarSummary
 } from '../../utils/cloudflare-radar'
+import { getCachedValue } from '../../utils/cache'
 import { classifyHealthStatus, computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
 import { buildBaselineMetrics, generateFallbackSeries } from '../../utils/mock-generator'
 import { parseEntityId, parseScope, parseTimeRange, rangeToSeconds } from '../../utils/validators'
+import { ASNS_CACHE_KEY, type AsnsHealthResponse } from './asns.get'
+import { PROVINCES_CACHE_KEY, type ProvincesHealthResponse } from './provinces.get'
 
 function averageNumbers(values: Array<number | undefined>): number | undefined {
   const valid = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
@@ -171,12 +177,31 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     }
   }
 
-  const radarHttp = await fetchCloudflareRadarHttpTimeseries({
-    baseUrl: config.cfRadarApiBase,
-    token: config.cfRadarToken,
-    range,
-    asn: scope === 'asn' ? entityId : scope === 'isp' ? targetAsnCodes[0] : undefined
-  })
+  const radarAsn = scope === 'asn' ? entityId : scope === 'isp' ? targetAsnCodes[0] : undefined
+  const [radarHttp, radarSecurity, radarInsights, radarDdos] = await Promise.all([
+    fetchCloudflareRadarHttpTimeseries({
+      baseUrl: config.cfRadarApiBase,
+      token: config.cfRadarToken,
+      range,
+      asn: radarAsn
+    }),
+    fetchCloudflareRadarSecurity({
+      baseUrl: config.cfRadarApiBase,
+      token: config.cfRadarToken,
+      asn: radarAsn
+    }),
+    fetchCloudflareRadarHttpInsights({
+      baseUrl: config.cfRadarApiBase,
+      token: config.cfRadarToken,
+      asn: radarAsn
+    }),
+    fetchCloudflareRadarDdosTimeseries({
+      baseUrl: config.cfRadarApiBase,
+      token: config.cfRadarToken,
+      range,
+      asn: radarAsn
+    })
+  ])
   if (radarHttp.live) {
     cfRadarLive = true
     if (!cfRadarFetchedAt && radarHttp.fetchedAt) {
@@ -185,6 +210,18 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     if (radarHttp.httpDelta) {
       metrics.httpDelta = radarHttp.httpDelta
     }
+  }
+  if (radarSecurity.live) {
+    cfRadarLive = true
+    if (typeof radarSecurity.bgpEvents === 'number') {
+      metrics.bgpEvents = radarSecurity.bgpEvents
+    }
+    if (radarSecurity.ddosLevel) {
+      metrics.ddosLevel = radarSecurity.ddosLevel
+    }
+  }
+  if (radarInsights.live || radarDdos.live) {
+    cfRadarLive = true
   }
 
   metrics.health = computeHealthScore({
@@ -195,10 +232,14 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
   })
   metrics.status = classifyHealthStatus(metrics.health)
 
-  const provinces = INDONESIA_PROVINCES.map(p => {
-    if (scope === 'province' && p.code === entityId) {
+  const cachedProvinces = getCachedValue<ProvincesHealthResponse>(PROVINCES_CACHE_KEY)
+  const baseProvinces = cachedProvinces?.provinces ?? INDONESIA_PROVINCES
+
+  const provinces = baseProvinces.map(p => {
+    if (scope === 'province' && p.code === entityId && primaryIoda) {
       return {
         ...p,
+        hasData: true,
         health: metrics.health,
         bgpCount: metrics.bgpCount,
         bgpPct: metrics.bgpPct,
@@ -208,22 +249,18 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
         lossPct: metrics.lossPct
       }
     }
-    return {
-      ...p,
-      health: computeHealthScore({
-        bgpPct: p.bgpPct,
-        probingPct: p.probingPct,
-        lossPct: p.lossPct,
-        hasActiveOutage: Boolean(p.outageNote)
-      })
-    }
+    return { ...p }
   })
 
-  const asns = INDONESIA_ASNS.map(a => {
+  const cachedAsns = getCachedValue<AsnsHealthResponse>(ASNS_CACHE_KEY)
+  const baseAsns = cachedAsns?.asns ?? INDONESIA_ASNS
+
+  const asns = baseAsns.map(a => {
     const liveIoda = liveAsnIoda.get(a.code)
     const liveRadar = liveAsnRadar.get(a.code)
     const updated = { ...a }
     if (liveIoda) {
+      updated.hasData = true
       if (typeof liveIoda.latestBgp === 'number') updated.bgpCount = Math.round(liveIoda.latestBgp)
       if (typeof liveIoda.latestBgpPct === 'number') {
         updated.bgpPct = Number(liveIoda.latestBgpPct.toFixed(1))
@@ -242,6 +279,7 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
       }
     }
     if (liveRadar?.live && liveRadar.summary) {
+      updated.hasData = true
       if (typeof liveRadar.summary.downloadMbps === 'number') {
         updated.downloadMbps = liveRadar.summary.downloadMbps
       }
@@ -252,11 +290,13 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
         updated.jitterMs = liveRadar.summary.jitterMs
       }
     }
-    updated.health = computeHealthScore({
-      bgpPct: updated.bgpPct,
-      probingPct: updated.probingPct,
-      lossPct: updated.lossPct
-    })
+    if (updated.bgpPct !== null && updated.probingPct !== null) {
+      updated.health = computeHealthScore({
+        bgpPct: updated.bgpPct,
+        probingPct: updated.probingPct,
+        lossPct: updated.lossPct ?? 0
+      })
+    }
     return updated
   })
 
@@ -275,6 +315,8 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     isps: INDONESIA_ISPS,
     connectivity: primaryIoda?.connectivity ?? fallback.connectivity,
     probingDetails: primaryIoda?.probingDetails ?? fallback.probingDetails,
-    radarTraffic: radarHttp.series ?? fallback.radarTraffic
+    radarTraffic: radarHttp.series ?? fallback.radarTraffic,
+    radarInsights: radarInsights.insights,
+    radarDdos: radarDdos.ddos
   }
 })

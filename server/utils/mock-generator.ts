@@ -39,136 +39,102 @@ function buildNationalMetrics(): OverviewMetrics {
     shortName: 'Indonesia',
     scope: 'national',
     entityId: 'ID',
-    health: 94,
-    status: classifyHealthStatus(94),
-    bgpCount: 51530,
-    bgpPct: 99.9,
-    probingCount: 18247,
-    probingPct: 98.4,
-    medianRtt: 236,
-    rttP10: 221,
-    rttP90: 257,
-    lossPct: 40.5,
-    downloadMbps: 41.2,
-    uploadMbps: 17.8,
-    jitterMs: 8.4,
-    httpDelta: '+3.2%',
-    bgpEvents: 2,
-    ddosLevel: 'Normal (1.6%)'
+    health: 0,
+    status: classifyHealthStatus(0),
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—'
   }
 }
 
 function buildProvinceMetrics(code: string): OverviewMetrics {
-  const prov = INDONESIA_PROVINCES.find(p => p.code === code) ?? INDONESIA_PROVINCES[11]!
+  const prov = INDONESIA_PROVINCES.find(p => p.code === code) ?? INDONESIA_PROVINCES[10]!
   return {
     title: `Provinsi ${prov.name}`,
     shortName: prov.name,
     scope: 'province',
     entityId: prov.code,
-    health: prov.health,
-    status: classifyHealthStatus(prov.health),
-    bgpCount: prov.bgpCount,
-    bgpPct: prov.bgpPct,
-    probingCount: prov.probingCount,
-    probingPct: prov.probingPct,
-    medianRtt: prov.medianRtt,
-    rttP10: prov.medianRtt - 15,
-    rttP90: prov.medianRtt + 22,
-    lossPct: prov.lossPct,
-    downloadMbps: 41.2,
-    uploadMbps: 17.8,
-    jitterMs: 9.2,
-    httpDelta: prov.health < 65 ? '-19.4%' : '+2.1%',
-    bgpEvents: prov.health < 65 ? 1 : 0,
-    ddosLevel: 'Benchmark Nasional (1.6%)',
-    outageNote: prov.outageNote
+    health: 0,
+    status: classifyHealthStatus(0),
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—'
   }
 }
 
 function buildIspMetrics(ispId: string): OverviewMetrics {
   const isp = INDONESIA_ISPS.find(i => i.id === ispId) ?? INDONESIA_ISPS[0]!
   const members: AsnSummary[] = INDONESIA_ASNS.filter(a => isp.asns.includes(a.code))
-  const count = Math.max(1, members.length)
-  const avgHealth = Math.round(members.reduce((sum, a) => sum + a.health, 0) / count)
-  const avgBgpPct = Number((members.reduce((sum, a) => sum + a.bgpPct, 0) / count).toFixed(1))
-  const avgProbPct = Number((members.reduce((sum, a) => sum + a.probingPct, 0) / count).toFixed(1))
-  const avgRtt = Math.round(members.reduce((sum, a) => sum + a.medianRtt, 0) / count)
-  const avgLoss = Number((members.reduce((sum, a) => sum + a.lossPct, 0) / count).toFixed(1))
-  const avgDown = Number((members.reduce((sum, a) => sum + a.downloadMbps, 0) / count).toFixed(1))
-  const avgUp = Number((members.reduce((sum, a) => sum + a.uploadMbps, 0) / count).toFixed(1))
-
   return {
     title: `ISP — ${isp.name}`,
     shortName: isp.shortName,
     scope: 'isp',
     entityId: isp.id,
-    health: avgHealth,
-    status: classifyHealthStatus(avgHealth),
-    bgpCount: members.reduce((sum, a) => sum + a.bgpCount, 0),
-    bgpPct: avgBgpPct,
-    probingCount: members.reduce((sum, a) => sum + a.probingCount, 0),
-    probingPct: avgProbPct,
-    medianRtt: avgRtt,
-    rttP10: avgRtt - 14,
-    rttP90: avgRtt + 20,
-    lossPct: avgLoss,
-    downloadMbps: avgDown,
-    uploadMbps: avgUp,
-    jitterMs: Number((members.reduce((sum, a) => sum + a.jitterMs, 0) / count).toFixed(1)),
-    httpDelta: avgHealth < 85 ? '-8.6%' : '+4.1%',
-    bgpEvents: members.reduce((sum, a) => sum + a.bgpEvents, 0),
-    ddosLevel: members[0]?.ddosLevel ?? 'Rendah (1.0%)',
+    health: 0,
+    status: classifyHealthStatus(0),
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—',
     memberAsns: members
   }
 }
 
 function buildAsnMetrics(asnCode: string): OverviewMetrics {
   const asn = INDONESIA_ASNS.find(a => a.code === asnCode)
-  if (!asn) {
-    return {
-      title: `AS${asnCode}`,
-      shortName: `AS${asnCode}`,
-      scope: 'asn',
-      entityId: asnCode,
-      health: 95,
-      status: classifyHealthStatus(95),
-      bgpCount: 0,
-      bgpPct: 99,
-      probingCount: 0,
-      probingPct: 97,
-      medianRtt: 240,
-      rttP10: 220,
-      rttP90: 265,
-      lossPct: 38,
-      downloadMbps: 0,
-      uploadMbps: 0,
-      jitterMs: 0,
-      httpDelta: '0%',
-      bgpEvents: 0,
-      ddosLevel: 'Rendah'
-    }
-  }
   return {
-    title: `AS${asn.code} — ${asn.name}`,
-    shortName: `AS${asn.code}`,
+    title: asn ? `AS${asn.code} — ${asn.name}` : `AS${asnCode}`,
+    shortName: `AS${asnCode}`,
     scope: 'asn',
-    entityId: asn.code,
-    health: asn.health,
-    status: classifyHealthStatus(asn.health),
-    bgpCount: asn.bgpCount,
-    bgpPct: asn.bgpPct,
-    probingCount: asn.probingCount,
-    probingPct: asn.probingPct,
-    medianRtt: asn.medianRtt,
-    rttP10: asn.medianRtt - 16,
-    rttP90: asn.medianRtt + 24,
-    lossPct: asn.lossPct,
-    downloadMbps: asn.downloadMbps,
-    uploadMbps: asn.uploadMbps,
-    jitterMs: asn.jitterMs,
-    httpDelta: asn.health < 65 ? '-34.0%' : asn.health < 85 ? '-9.2%' : '+2.8%',
-    bgpEvents: asn.bgpEvents,
-    ddosLevel: asn.ddosLevel
+    entityId: asnCode,
+    health: 0,
+    status: classifyHealthStatus(0),
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—'
   }
 }
 

@@ -81,7 +81,7 @@ const headerInfo = computed(() => {
   }
 })
 
-function asnMetric(a: AsnSummary): number {
+function asnMetric(a: AsnSummary): number | null {
   if (props.activeKpi === 'traffic_quality') return a.downloadMbps
   if (activeDim.value === 'probingPct') return a.probingPct
   if (activeDim.value === 'bgpPct') return a.bgpPct
@@ -91,32 +91,45 @@ function asnMetric(a: AsnSummary): number {
 }
 
 function formatAsnMetric(a: AsnSummary): string {
-  if (props.activeKpi === 'traffic_quality') return `${a.downloadMbps} Mbps`
-  if (activeDim.value === 'probingPct') return `${a.probingPct}%`
-  if (activeDim.value === 'bgpPct') return `${a.bgpPct}%`
-  if (activeDim.value === 'latency') return `${a.medianRtt} ms`
-  if (activeDim.value === 'loss') return `${a.lossPct}%`
-  return `${a.health}`
+  const val = asnMetric(a)
+  if (val === null) return '—'
+  if (props.activeKpi === 'traffic_quality') return `${val} Mbps`
+  if (
+    activeDim.value === 'probingPct' ||
+    activeDim.value === 'bgpPct' ||
+    activeDim.value === 'loss'
+  ) {
+    return `${val}%`
+  }
+  if (activeDim.value === 'latency') return `${val} ms`
+  return `${val}`
 }
 
 function asnSubtitle(a: AsnSummary): string {
+  if (!a.hasData) return 'Memuat data live...'
   if (props.activeKpi === 'traffic_quality') {
-    return `Up ${a.uploadMbps} Mbps • BGP Events: ${a.bgpEvents}`
+    return a.uploadMbps !== null ? `Up ${a.uploadMbps} Mbps` : '—'
   }
-  if (activeDim.value === 'bgpPct') return `${a.bgpCount.toLocaleString('id-ID')} /24s visible`
-  if (activeDim.value === 'probingPct') return `${a.probingCount.toLocaleString('id-ID')} /24s up`
-  if (activeDim.value === 'latency') return `Loss ${a.lossPct}%`
-  if (activeDim.value === 'loss') return `Median RTT ${a.medianRtt} ms`
-  return `BGP ${a.bgpPct}% • Probing ${a.probingPct}%`
+  if (activeDim.value === 'bgpPct') {
+    return a.bgpCount !== null ? `${a.bgpCount.toLocaleString('id-ID')} /24s visible` : '—'
+  }
+  if (activeDim.value === 'probingPct') {
+    return a.probingCount !== null ? `${a.probingCount.toLocaleString('id-ID')} /24s up` : '—'
+  }
+  if (activeDim.value === 'latency') return a.lossPct !== null ? `Loss ${a.lossPct}%` : '—'
+  if (activeDim.value === 'loss') return a.medianRtt !== null ? `Median RTT ${a.medianRtt} ms` : '—'
+  return `BGP ${a.bgpPct ?? '—'}% • Probing ${a.probingPct ?? '—'}%`
 }
 
 function asnBadgeClass(a: AsnSummary): string {
-  if (props.activeKpi === 'traffic_quality') return levelToBadgeClass(getSpeedLevel(a.downloadMbps))
-  if (activeDim.value === 'probingPct') return levelToBadgeClass(getProbingLevel(a.probingPct))
-  if (activeDim.value === 'bgpPct') return levelToBadgeClass(getBgpLevel(a.bgpPct))
-  if (activeDim.value === 'latency') return levelToBadgeClass(getLatencyLevel(a.medianRtt))
-  if (activeDim.value === 'loss') return levelToBadgeClass(getLossLevel(a.lossPct))
-  return levelToBadgeClass(getHealthLevel(a.health))
+  const val = asnMetric(a)
+  if (val === null) return 'bg-(--bg) text-(--muted) border border-(--border)'
+  if (props.activeKpi === 'traffic_quality') return levelToBadgeClass(getSpeedLevel(val))
+  if (activeDim.value === 'probingPct') return levelToBadgeClass(getProbingLevel(val))
+  if (activeDim.value === 'bgpPct') return levelToBadgeClass(getBgpLevel(val))
+  if (activeDim.value === 'latency') return levelToBadgeClass(getLatencyLevel(val))
+  if (activeDim.value === 'loss') return levelToBadgeClass(getLossLevel(val))
+  return levelToBadgeClass(getHealthLevel(val))
 }
 
 const filteredAsns = computed(() => {
@@ -125,11 +138,17 @@ const filteredAsns = computed(() => {
     a => !q || a.name.toLowerCase().includes(q) || `as${a.code}`.includes(q)
   )
   if (props.sortMode === 'name') return list.sort((a, b) => a.name.localeCompare(b.name))
-  if (props.sortMode === 'asc') return list.sort((a, b) => asnMetric(a) - asnMetric(b))
-  return list.sort((a, b) => asnMetric(b) - asnMetric(a))
+  return list.sort((a, b) => {
+    const va = asnMetric(a)
+    const vb = asnMetric(b)
+    if (va === null && vb === null) return a.name.localeCompare(b.name)
+    if (va === null) return 1
+    if (vb === null) return -1
+    return props.sortMode === 'asc' ? va - vb : vb - va
+  })
 })
 
-function provinceMetric(p: ProvinceSummary): number {
+function provinceMetric(p: ProvinceSummary): number | null {
   if (activeDim.value === 'probingPct') return p.probingPct
   if (activeDim.value === 'bgpPct') return p.bgpPct
   if (activeDim.value === 'latency') return p.medianRtt
@@ -138,27 +157,44 @@ function provinceMetric(p: ProvinceSummary): number {
 }
 
 function formatProvinceMetric(p: ProvinceSummary): string {
-  if (activeDim.value === 'probingPct') return `${p.probingPct}%`
-  if (activeDim.value === 'bgpPct') return `${p.bgpPct}%`
-  if (activeDim.value === 'latency') return `${p.medianRtt} ms`
-  if (activeDim.value === 'loss') return `${p.lossPct}%`
-  return `${p.health}`
+  const val = provinceMetric(p)
+  if (val === null) return '—'
+  if (
+    activeDim.value === 'probingPct' ||
+    activeDim.value === 'bgpPct' ||
+    activeDim.value === 'loss'
+  ) {
+    return `${val}%`
+  }
+  if (activeDim.value === 'latency') return `${val} ms`
+  return `${val}`
 }
 
 function provinceSubtitle(p: ProvinceSummary): string {
-  if (activeDim.value === 'bgpPct') return `${p.bgpCount.toLocaleString('id-ID')} /24s visible`
-  if (activeDim.value === 'probingPct') return `${p.probingCount.toLocaleString('id-ID')} /24s up`
-  if (activeDim.value === 'latency') return `Loss ${p.lossPct}%`
-  if (activeDim.value === 'loss') return `Median RTT ${p.medianRtt} ms`
-  return `BGP ${p.bgpPct}% • Probing ${p.probingPct}%`
+  if (!p.hasData) return 'Memuat data IODA...'
+  if (activeDim.value === 'bgpPct') {
+    return p.bgpCount !== null ? `${p.bgpCount.toLocaleString('id-ID')} /24s visible` : '—'
+  }
+  if (activeDim.value === 'probingPct') {
+    return p.probingCount !== null ? `${p.probingCount.toLocaleString('id-ID')} /24s up` : '—'
+  }
+  if (activeDim.value === 'latency') {
+    return p.lossPct !== null ? `Loss ${p.lossPct}%` : '—'
+  }
+  if (activeDim.value === 'loss') {
+    return p.medianRtt !== null ? `Median RTT ${p.medianRtt} ms` : '—'
+  }
+  return `BGP ${p.bgpPct ?? '—'}% • Probing ${p.probingPct ?? '—'}%`
 }
 
 function provinceBadgeClass(p: ProvinceSummary): string {
-  if (activeDim.value === 'probingPct') return levelToBadgeClass(getProbingLevel(p.probingPct))
-  if (activeDim.value === 'bgpPct') return levelToBadgeClass(getBgpLevel(p.bgpPct))
-  if (activeDim.value === 'latency') return levelToBadgeClass(getLatencyLevel(p.medianRtt))
-  if (activeDim.value === 'loss') return levelToBadgeClass(getLossLevel(p.lossPct))
-  return levelToBadgeClass(getHealthLevel(p.health))
+  const val = provinceMetric(p)
+  if (val === null) return 'bg-(--bg) text-(--muted) border border-(--border)'
+  if (activeDim.value === 'probingPct') return levelToBadgeClass(getProbingLevel(val))
+  if (activeDim.value === 'bgpPct') return levelToBadgeClass(getBgpLevel(val))
+  if (activeDim.value === 'latency') return levelToBadgeClass(getLatencyLevel(val))
+  if (activeDim.value === 'loss') return levelToBadgeClass(getLossLevel(val))
+  return levelToBadgeClass(getHealthLevel(val))
 }
 
 const filteredProvinces = computed(() => {
@@ -171,8 +207,14 @@ const filteredProvinces = computed(() => {
       return codeA.localeCompare(codeB)
     })
   }
-  if (props.sortMode === 'asc') return list.sort((a, b) => provinceMetric(a) - provinceMetric(b))
-  return list.sort((a, b) => provinceMetric(b) - provinceMetric(a))
+  return list.sort((a, b) => {
+    const va = provinceMetric(a)
+    const vb = provinceMetric(b)
+    if (va === null && vb === null) return a.name.localeCompare(b.name)
+    if (va === null) return 1
+    if (vb === null) return -1
+    return props.sortMode === 'asc' ? va - vb : vb - va
+  })
 })
 
 const sortOptions = computed<Array<{ value: SortMode; label: string }>>(() => [

@@ -41,7 +41,7 @@ const activeDim = computed<ChartDim>(() => {
   return 'health'
 })
 
-function getValue(a: AsnSummary, dim: ChartDim): number {
+function getValue(a: AsnSummary, dim: ChartDim): number | null {
   if (dim === 'bgpPct') return a.bgpPct
   if (dim === 'probingPct') return a.probingPct
   if (dim === 'latency') return a.medianRtt
@@ -51,12 +51,14 @@ function getValue(a: AsnSummary, dim: ChartDim): number {
 }
 
 function getColor(a: AsnSummary, dim: ChartDim): string {
-  if (dim === 'bgpPct') return LEVEL_HEX[getBgpLevel(a.bgpPct)]
-  if (dim === 'probingPct') return LEVEL_HEX[getProbingLevel(a.probingPct)]
-  if (dim === 'latency') return LEVEL_HEX[getLatencyLevel(a.medianRtt)]
-  if (dim === 'loss') return LEVEL_HEX[getLossLevel(a.lossPct)]
-  if (dim === 'speed') return LEVEL_HEX[getSpeedLevel(a.downloadMbps)]
-  return LEVEL_HEX[getHealthLevel(a.health)]
+  const val = getValue(a, dim)
+  if (val === null) return isDark.value ? '#334155' : '#cbd5e1'
+  if (dim === 'bgpPct') return LEVEL_HEX[getBgpLevel(val)]
+  if (dim === 'probingPct') return LEVEL_HEX[getProbingLevel(val)]
+  if (dim === 'latency') return LEVEL_HEX[getLatencyLevel(val)]
+  if (dim === 'loss') return LEVEL_HEX[getLossLevel(val)]
+  if (dim === 'speed') return LEVEL_HEX[getSpeedLevel(val)]
+  return LEVEL_HEX[getHealthLevel(val)]
 }
 
 const meta = computed(() => {
@@ -111,8 +113,19 @@ const meta = computed(() => {
 
 const sortedAsns = computed(() => {
   const dim = activeDim.value
-  return [...props.asns].sort((a, b) => getValue(a, dim) - getValue(b, dim))
+  return [...props.asns].sort((a, b) => {
+    const va = getValue(a, dim)
+    const vb = getValue(b, dim)
+    if (va === null && vb === null) return a.name.localeCompare(b.name)
+    if (va === null) return -1
+    if (vb === null) return 1
+    return va - vb
+  })
 })
+
+function fmt(val: number | null, suffix = ''): string {
+  return val !== null ? `${val}${suffix}` : '—'
+}
 
 function renderChart() {
   if (!chart) return
@@ -136,12 +149,15 @@ function renderChart() {
           const idx = params[0]?.dataIndex ?? 0
           const a = items[idx]
           if (!a) return ''
+          if (!a.hasData) {
+            return `<div style="font-weight:700;font-size:13px;">AS${a.code} — ${a.name.split(' ')[0]}</div><div style="color:#94a3b8;">Memuat data live...</div>`
+          }
           return [
             `<div style="font-weight:700;font-size:13px;margin-bottom:3px;">AS${a.code} — ${a.name.split(' ')[0]}</div>`,
-            `<div>Health: <b>${a.health}/100</b></div>`,
-            `<div>BGP: <b>${a.bgpPct}%</b> • Probing: <b>${a.probingPct}%</b></div>`,
-            `<div>RTT: <b>${a.medianRtt} ms</b> • Loss: <b>${a.lossPct}%</b></div>`,
-            `<div>Download: <b>${a.downloadMbps} Mbps</b> • Upload: <b>${a.uploadMbps} Mbps</b></div>`
+            `<div>Health: <b>${fmt(a.health, '/100')}</b></div>`,
+            `<div>BGP: <b>${fmt(a.bgpPct, '%')}</b> • Probing: <b>${fmt(a.probingPct, '%')}</b></div>`,
+            `<div>RTT: <b>${fmt(a.medianRtt, ' ms')}</b> • Loss: <b>${fmt(a.lossPct, '%')}</b></div>`,
+            `<div>Download: <b>${fmt(a.downloadMbps, ' Mbps')}</b> • Upload: <b>${fmt(a.uploadMbps, ' Mbps')}</b></div>`
           ].join('')
         }
       },
@@ -167,8 +183,9 @@ function renderChart() {
           barMaxWidth: 22,
           data: items.map(a => {
             const selected = props.selectedAsnCodes.includes(a.code)
+            const val = getValue(a, dim)
             return {
-              value: getValue(a, dim),
+              value: val ?? 0,
               itemStyle: {
                 color: getColor(a, dim),
                 borderRadius: [0, 4, 4, 0],
@@ -180,7 +197,11 @@ function renderChart() {
           label: {
             show: true,
             position: 'right',
-            formatter: `{c}${unit}`,
+            formatter: (params: { dataIndex: number }) => {
+              const item = items[params.dataIndex]
+              const val = item ? getValue(item, dim) : null
+              return val !== null ? `${val}${unit}` : '—'
+            },
             fontSize: 10.5,
             color: mutedColor
           }

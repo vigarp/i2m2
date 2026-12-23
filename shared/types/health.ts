@@ -10,13 +10,15 @@ export type DashboardTab = 'overview' | 'regional-outages' | 'asn-outages'
 export interface ProvinceSummary {
   code: string
   name: string
-  health: number
-  bgpCount: number
-  bgpPct: number
-  probingCount: number
-  probingPct: number
-  medianRtt: number
-  lossPct: number
+  regionCode: string
+  hasData: boolean
+  health: number | null
+  bgpCount: number | null
+  bgpPct: number | null
+  probingCount: number | null
+  probingPct: number | null
+  medianRtt: number | null
+  lossPct: number | null
   outageNote?: string
 }
 
@@ -24,17 +26,18 @@ export interface AsnSummary {
   code: string
   name: string
   ispId: string
-  health: number
-  bgpCount: number
-  bgpPct: number
-  probingCount: number
-  probingPct: number
-  medianRtt: number
-  lossPct: number
-  downloadMbps: number
-  uploadMbps: number
-  jitterMs: number
-  bgpEvents: number
+  hasData: boolean
+  health: number | null
+  bgpCount: number | null
+  bgpPct: number | null
+  probingCount: number | null
+  probingPct: number | null
+  medianRtt: number | null
+  lossPct: number | null
+  downloadMbps: number | null
+  uploadMbps: number | null
+  jitterMs: number | null
+  bgpEvents: number | null
   ddosLevel: string
 }
 
@@ -67,6 +70,47 @@ export interface RadarTrafficSeries {
   baseline: Array<number | null>
   actual: Array<number | null>
   anomalyStartIndex: number
+}
+
+export interface RadarHttpInsights {
+  mobilePct: number | null
+  desktopPct: number | null
+  ipv4Pct: number | null
+  ipv6Pct: number | null
+  http1Pct: number | null
+  http2Pct: number | null
+  http3Pct: number | null
+}
+
+export interface RadarDdosTimeseries {
+  labels: string[]
+  l3: Array<number | null>
+  l7: Array<number | null>
+  protocols: Array<{ name: string; pct: number }>
+}
+
+export interface BgpSecurityEventItem {
+  id: string
+  type: 'Leak' | 'Hijack'
+  asn: string
+  orgName: string
+  detail: string
+  status: 'ongoing' | 'finished'
+  startedAt: string
+  durationLabel: string
+}
+
+export interface RadarOutageAnnotationItem {
+  id: string
+  scope: string
+  description: string
+  type: string
+  cause?: string
+  startedAt: string
+  endedAt?: string
+  isOngoing: boolean
+  asns: string[]
+  locations: string[]
 }
 
 export interface OverviewMetrics {
@@ -110,6 +154,8 @@ export interface OverviewResponse {
   connectivity: SignalSeries
   probingDetails: ProbingDetailsSeries
   radarTraffic: RadarTrafficSeries
+  radarInsights?: RadarHttpInsights
+  radarDdos?: RadarDdosTimeseries
 }
 
 export interface RegionalOutageItem {
@@ -136,4 +182,6 @@ export interface OutagesResponse {
   generatedAt: string
   regional: RegionalOutageItem[]
   asn: AsnOutageItem[]
+  bgpEvents: BgpSecurityEventItem[]
+  radarOutages: RadarOutageAnnotationItem[]
 }
