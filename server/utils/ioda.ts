@@ -1,6 +1,13 @@
-import type { ProbingDetailsSeries, SignalSeries } from '../../shared/types/health'
+import type {
+  AsnOutageItem,
+  HealthStatus,
+  ProbingDetailsSeries,
+  RegionalOutageItem,
+  SignalSeries
+} from '../../shared/types/health'
+import { INDONESIA_PROVINCES } from '../../shared/constants/indonesia'
 import { getCachedValue, setCachedValue } from './cache'
-import { normalizeSeriesToPercent } from './health-score'
+import { calculateBaselinePct, normalizeSeriesToPercent } from './health-score'
 
 interface IodaSignalEntry {
   datasource: string
@@ -18,14 +25,23 @@ interface IodaEnvelope<T> {
 const IODA_TTL_MS = 5 * 60 * 1000
 const IODA_TIMEOUT_MS = 8000
 
+const wibLabelFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+})
+
 function formatTimestampLabel(epochSec: number, index: number): string {
-  const dt = new Date(epochSec * 1000)
-  const hh = String(dt.getUTCHours()).padStart(2, '0')
-  const mm = String(dt.getUTCMinutes()).padStart(2, '0')
+  const parts = wibLabelFormatter.formatToParts(new Date(epochSec * 1000))
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '00'
+  const time = `${get('hour')}:${get('minute')}`
   if (index % 12 === 0) {
-    return `${dt.getUTCDate()}/${dt.getUTCMonth() + 1} ${hh}:${mm}`
+    return `${get('day')}/${get('month')} ${time}`
   }
-  return `${hh}:${mm}`
+  return time
 }
 
 function extractNumericArray(values: unknown[]): Array<number | null> {
@@ -62,7 +78,9 @@ export async function fetchIodaSignals(params: {
   connectivity: SignalSeries
   probingDetails: ProbingDetailsSeries
   latestBgp?: number
+  latestBgpPct?: number
   latestProbing?: number
+  latestProbingPct?: number
   latestMedianRtt?: number
   latestLossPct?: number
 } | null> {
@@ -138,6 +156,15 @@ export async function fetchIodaSignals(params: {
       return undefined
     }
 
+    const latestBgp = lastNonNull(bgpRaw)
+    const latestProbing = lastNonNull(probingRaw)
+    const bgpHistory = bgpRaw.filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v)
+    )
+    const probingHistory = probingRaw.filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v)
+    )
+
     const result = {
       fetchedAt: new Date().toISOString(),
       connectivity: {
@@ -155,8 +182,14 @@ export async function fetchIodaSignals(params: {
         rttMedian: resampleToLength(medRaw, targetLen),
         lossPct: resampleToLength(lossRaw, targetLen)
       },
-      latestBgp: lastNonNull(bgpRaw),
-      latestProbing: lastNonNull(probingRaw),
+      latestBgp,
+      latestBgpPct:
+        typeof latestBgp === 'number' ? calculateBaselinePct(latestBgp, bgpHistory) : undefined,
+      latestProbing,
+      latestProbingPct:
+        typeof latestProbing === 'number'
+          ? calculateBaselinePct(latestProbing, probingHistory)
+          : undefined,
       latestMedianRtt: lastNonNull(medRaw),
       latestLossPct: lastNonNull(lossRaw)
     }
@@ -165,5 +198,130 @@ export async function fetchIodaSignals(params: {
     return result
   } catch {
     return null
+  }
+}
+
+interface IodaRawOutageEvent {
+  location?: string
+  location_name?: string
+  start?: number
+  duration?: number
+  datasource?: string
+  method?: string
+  score?: number
+}
+
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '—'
+  const totalMinutes = Math.max(1, Math.floor(seconds / 60))
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  const mins = totalMinutes % 60
+  if (days > 0) return `${days}h ${hours}j`
+  if (hours > 0) return `${hours}j ${mins}m`
+  return `${mins}m`
+}
+
+function formatWibDate(epochSec: number): string {
+  if (!Number.isFinite(epochSec) || epochSec <= 0) return '—'
+  return (
+    new Date(epochSec * 1000).toLocaleString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    }) + ' WIB'
+  )
+}
+
+function classifyOutageScore(score: number): HealthStatus {
+  if (score >= 50000) return 'outage'
+  if (score >= 10000) return 'degraded'
+  return 'healthy'
+}
+
+export async function fetchIodaOutages(params: { baseUrl: string }): Promise<{
+  live: boolean
+  fetchedAt?: string
+  regional: RegionalOutageItem[]
+  asn: AsnOutageItem[]
+}> {
+  const cacheKey = 'ioda:outages:ID:7d'
+  const cached = getCachedValue<{
+    live: boolean
+    fetchedAt?: string
+    regional: RegionalOutageItem[]
+    asn: AsnOutageItem[]
+  }>(cacheKey)
+  if (cached) return cached
+
+  const until = Math.floor(Date.now() / 1000)
+  const from = until - 7 * 86400
+  const url = new URL(`${params.baseUrl}/outages/events`)
+  url.searchParams.set('relatedTo', 'country/ID')
+  url.searchParams.set('from', String(from))
+  url.searchParams.set('until', String(until))
+  url.searchParams.set('limit', '50')
+
+  try {
+    const response = await fetch(url.toString(), {
+      headers: { Accept: 'application/json', 'User-Agent': 'i2m2-monitor/1.0' },
+      signal: AbortSignal.timeout(IODA_TIMEOUT_MS)
+    })
+    if (!response.ok) return { live: false, regional: [], asn: [] }
+
+    const json = (await response.json()) as IodaEnvelope<IodaRawOutageEvent[]>
+    const events = Array.isArray(json.data) ? json.data : []
+
+    const validRegionCodes = new Set(INDONESIA_PROVINCES.map(p => p.code))
+    const regional: RegionalOutageItem[] = []
+    const asn: AsnOutageItem[] = []
+
+    for (const ev of events) {
+      const loc = ev.location ?? ''
+      const score = Number.isFinite(ev.score) ? Math.round(ev.score ?? 0) : 0
+      const duration = typeof ev.duration === 'number' ? ev.duration : 0
+      const start = typeof ev.start === 'number' ? ev.start : 0
+      const sourceLabel = ev.datasource ? ev.datasource.toUpperCase() : 'IODA'
+
+      if (loc.startsWith('region/')) {
+        const code = loc.replace('region/', '')
+        if (!validRegionCodes.has(code)) continue
+        regional.push({
+          code,
+          name: ev.location_name || `Region ${code}`,
+          status: classifyOutageScore(score),
+          signals: sourceLabel,
+          score,
+          durationLabel: formatDuration(duration),
+          startedAt: formatWibDate(start)
+        })
+      } else if (loc.startsWith('asn/')) {
+        const code = loc.replace('asn/', '')
+        asn.push({
+          code,
+          name: ev.location_name || `AS${code}`,
+          status: classifyOutageScore(score),
+          source: 'IODA',
+          incidentType: `${sourceLabel} (${ev.method || 'alert'})`,
+          durationLabel: formatDuration(duration),
+          startedAt: formatWibDate(start)
+        })
+      }
+    }
+
+    regional.sort((a, b) => b.score - a.score)
+
+    const result = {
+      live: true,
+      fetchedAt: new Date().toISOString(),
+      regional: regional.slice(0, 20),
+      asn: asn.slice(0, 25)
+    }
+    setCachedValue(cacheKey, result, IODA_TTL_MS)
+    return result
+  } catch {
+    return { live: false, regional: [], asn: [] }
   }
 }

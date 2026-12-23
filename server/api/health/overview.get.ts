@@ -4,7 +4,10 @@ import {
   INDONESIA_ISPS,
   INDONESIA_PROVINCES
 } from '../../../shared/constants/indonesia'
-import { fetchCloudflareRadarSummary } from '../../utils/cloudflare-radar'
+import {
+  fetchCloudflareRadarHttpTimeseries,
+  fetchCloudflareRadarSummary
+} from '../../utils/cloudflare-radar'
 import { classifyHealthStatus, computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
 import { buildBaselineMetrics, generateFallbackSeries } from '../../utils/mock-generator'
@@ -90,11 +93,15 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
 
     const sumBgp = sumNumbers(iodaList.map(item => item?.latestBgp))
     const sumProbing = sumNumbers(iodaList.map(item => item?.latestProbing))
+    const avgBgpPct = averageNumbers(iodaList.map(item => item?.latestBgpPct))
+    const avgProbingPct = averageNumbers(iodaList.map(item => item?.latestProbingPct))
     const avgRtt = averageNumbers(iodaList.map(item => item?.latestMedianRtt))
     const avgLoss = averageNumbers(iodaList.map(item => item?.latestLossPct))
 
     if (typeof sumBgp === 'number') metrics.bgpCount = Math.round(sumBgp)
+    if (typeof avgBgpPct === 'number') metrics.bgpPct = Number(avgBgpPct.toFixed(1))
     if (typeof sumProbing === 'number') metrics.probingCount = Math.round(sumProbing)
+    if (typeof avgProbingPct === 'number') metrics.probingPct = Number(avgProbingPct.toFixed(1))
     if (typeof avgRtt === 'number') metrics.medianRtt = Math.round(avgRtt)
     if (typeof avgLoss === 'number') metrics.lossPct = Number(avgLoss.toFixed(1))
 
@@ -134,8 +141,14 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
       if (typeof iodaResult.latestBgp === 'number') {
         metrics.bgpCount = Math.round(iodaResult.latestBgp)
       }
+      if (typeof iodaResult.latestBgpPct === 'number') {
+        metrics.bgpPct = Number(iodaResult.latestBgpPct.toFixed(1))
+      }
       if (typeof iodaResult.latestProbing === 'number') {
         metrics.probingCount = Math.round(iodaResult.latestProbing)
+      }
+      if (typeof iodaResult.latestProbingPct === 'number') {
+        metrics.probingPct = Number(iodaResult.latestProbingPct.toFixed(1))
       }
       if (typeof iodaResult.latestMedianRtt === 'number') {
         metrics.medianRtt = Math.round(iodaResult.latestMedianRtt)
@@ -155,6 +168,22 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
       if (typeof radarResult.summary.jitterMs === 'number') {
         metrics.jitterMs = radarResult.summary.jitterMs
       }
+    }
+  }
+
+  const radarHttp = await fetchCloudflareRadarHttpTimeseries({
+    baseUrl: config.cfRadarApiBase,
+    token: config.cfRadarToken,
+    range,
+    asn: scope === 'asn' ? entityId : scope === 'isp' ? targetAsnCodes[0] : undefined
+  })
+  if (radarHttp.live) {
+    cfRadarLive = true
+    if (!cfRadarFetchedAt && radarHttp.fetchedAt) {
+      cfRadarFetchedAt = radarHttp.fetchedAt
+    }
+    if (radarHttp.httpDelta) {
+      metrics.httpDelta = radarHttp.httpDelta
     }
   }
 
@@ -196,8 +225,14 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     const updated = { ...a }
     if (liveIoda) {
       if (typeof liveIoda.latestBgp === 'number') updated.bgpCount = Math.round(liveIoda.latestBgp)
+      if (typeof liveIoda.latestBgpPct === 'number') {
+        updated.bgpPct = Number(liveIoda.latestBgpPct.toFixed(1))
+      }
       if (typeof liveIoda.latestProbing === 'number') {
         updated.probingCount = Math.round(liveIoda.latestProbing)
+      }
+      if (typeof liveIoda.latestProbingPct === 'number') {
+        updated.probingPct = Number(liveIoda.latestProbingPct.toFixed(1))
       }
       if (typeof liveIoda.latestMedianRtt === 'number') {
         updated.medianRtt = Math.round(liveIoda.latestMedianRtt)
@@ -240,6 +275,6 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     isps: INDONESIA_ISPS,
     connectivity: primaryIoda?.connectivity ?? fallback.connectivity,
     probingDetails: primaryIoda?.probingDetails ?? fallback.probingDetails,
-    radarTraffic: fallback.radarTraffic
+    radarTraffic: radarHttp.series ?? fallback.radarTraffic
   }
 })

@@ -55,7 +55,7 @@ function renderChart() {
       },
       series: [
         {
-          name: 'Baseline (7d)',
+          name: 'Baseline (Minggu Lalu)',
           type: 'line',
           data: props.traffic.baseline,
           showSymbol: false,
@@ -115,9 +115,7 @@ watch([() => props.traffic, isDark], () => {
 
     <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div class="lg:col-span-7">
-        <div class="text-xs font-semibold text-(--text) mb-2">
-          HTTP &amp; NetFlows Traffic vs Baseline
-        </div>
+        <div class="text-xs font-semibold text-(--text) mb-2">HTTP Traffic vs Baseline (WIB)</div>
         <div ref="chartRef" class="w-full h-60" />
       </div>
 
@@ -179,8 +177,11 @@ watch([() => props.traffic, isDark], () => {
           </template>
           <template v-else>
             <strong class="text-(--text)">Scope Nasional:</strong> Menggunakan
-            <code>location=ID</code> dari Cloudflare Radar. Isi <code>CF_RADAR_TOKEN</code> di
-            <code>.env</code> server untuk mengaktifkan data live.
+            <code>location=ID</code> dari Cloudflare Radar (interval 1 jam, WIB).
+            <template v-if="!isLive">
+              Isi <code>CF_RADAR_TOKEN</code> di <code>.env</code> server untuk mengaktifkan data
+              live.
+            </template>
           </template>
         </div>
       </div>
