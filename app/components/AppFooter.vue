@@ -9,7 +9,7 @@
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>Data: IODA (Georgia Tech) &amp; Cloudflare Radar</span>
           <span aria-hidden="true">•</span>
-          <span>33 Provinsi Natural Earth</span>
+          <span>Geometri: Natural Earth</span>
         </div>
       </div>
       <p class="text-[11px] text-(--muted) opacity-85">

@@ -13,13 +13,17 @@ export async function fetchCloudflareRadarSummary(params: {
   baseUrl: string
   token: string
   asn?: string
-}): Promise<{ live: boolean; summary?: RadarSpeedSummary }> {
+}): Promise<{ live: boolean; fetchedAt?: string; summary?: RadarSpeedSummary }> {
   if (!params.token) {
     return { live: false }
   }
 
   const cacheKey = `cf-radar:speed:${params.asn ?? 'ID'}`
-  const cached = getCachedValue<{ live: boolean; summary?: RadarSpeedSummary }>(cacheKey)
+  const cached = getCachedValue<{
+    live: boolean
+    fetchedAt?: string
+    summary?: RadarSpeedSummary
+  }>(cacheKey)
   if (cached) return cached
 
   const url = new URL(`${params.baseUrl}/quality/speed/summary`)
@@ -65,7 +69,7 @@ export async function fetchCloudflareRadarSummary(params: {
       jitterMs: s.jitterIdle ? Number(Number(s.jitterIdle).toFixed(1)) : undefined
     }
 
-    const result = { live: true, summary }
+    const result = { live: true, fetchedAt: new Date().toISOString(), summary }
     setCachedValue(cacheKey, result, RADAR_TTL_MS)
     return result
   } catch {

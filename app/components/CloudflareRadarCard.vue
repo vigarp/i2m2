@@ -101,21 +101,15 @@ watch([() => props.traffic, isDark], () => {
     <div
       class="px-4 py-3 border-b border-(--border) flex flex-wrap items-center justify-between gap-2"
     >
-      <div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-sm font-semibold text-(--text)">
-            Cloudflare Radar — Traffic, Quality &amp; Security
-          </h2>
-          <span
-            class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-700 dark:text-orange-300"
-          >
-            {{ isLive ? 'CF Radar Live' : 'CF Radar (Sample)' }}
-          </span>
-        </div>
-        <p class="text-xs text-(--muted) mt-0.5">
-          Validasi silang trafik HTTP/NetFlows, kecepatan IQI, BGP Leaks/Hijacks, dan tren DDoS
-          L3/L7
-        </p>
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-semibold text-(--text)">
+          Cloudflare Radar — Traffic, Quality &amp; Security
+        </h2>
+        <span
+          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-700 dark:text-orange-300"
+        >
+          {{ isLive ? 'CF Radar Live' : 'CF Radar (Sample)' }}
+        </span>
       </div>
     </div>
 

@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import type { KpiKey, OverviewMetrics } from '~~/shared/types/health'
+import {
+  getBgpLevel,
+  getHealthLevel,
+  getLatencyLevel,
+  getProbingLevel,
+  getSpeedLevel,
+  levelToTextClass
+} from '~~/shared/utils/levels'
 
 const props = defineProps<{
   metrics: OverviewMetrics
@@ -10,40 +18,36 @@ const emit = defineEmits<{
   select: [key: KpiKey]
 }>()
 
-const healthColorClass = computed(() => {
-  if (props.metrics.health >= 85) return 'text-emerald-600 dark:text-emerald-400'
-  if (props.metrics.health >= 65) return 'text-amber-600 dark:text-amber-400'
-  return 'text-rose-600 dark:text-rose-400'
-})
-
-const bgpColorClass = computed(() => {
-  if (props.metrics.bgpPct >= 95) return 'text-emerald-600 dark:text-emerald-400'
-  if (props.metrics.bgpPct >= 85) return 'text-amber-600 dark:text-amber-400'
-  return 'text-rose-600 dark:text-rose-400'
-})
+const healthColorClass = computed(() => levelToTextClass(getHealthLevel(props.metrics.health)))
+const bgpColorClass = computed(() => levelToTextClass(getBgpLevel(props.metrics.bgpPct)))
+const probingColorClass = computed(() =>
+  levelToTextClass(getProbingLevel(props.metrics.probingPct))
+)
+const latencyColorClass = computed(() => levelToTextClass(getLatencyLevel(props.metrics.medianRtt)))
+const speedColorClass = computed(() => levelToTextClass(getSpeedLevel(props.metrics.downloadMbps)))
 </script>
 
 <template>
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
     <!-- 1. Health Score -->
     <button
       type="button"
-      class="mk-kpi p-4 text-left cursor-pointer"
+      class="mk-kpi p-3.5 text-left cursor-pointer min-w-0"
       :class="{ 'mk-kpi-active': activeKpi === 'health' }"
       @click="emit('select', 'health')"
     >
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <span class="mk-section-title inline-flex items-center gap-1.5">
+      <div class="flex items-center justify-between gap-1.5 mb-2">
+        <span class="mk-section-title inline-flex items-center gap-1 truncate">
           Health Score
           <span
-            class="inline-flex items-center justify-center size-4 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
-            title="Skor komposit (0–100) dari BGP, Active Probing, Latency/Loss (IODA), dan Traffic/Anomalies (Cloudflare Radar)."
+            class="inline-flex items-center justify-center size-4 shrink-0 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
+            title="Skor komposit (0–100): BGP 45%, Active Probing 45%, Packet Loss 10%, dikurangi penalti 15 poin jika ada outage aktif."
           >
             ?
           </span>
         </span>
         <span
-          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300"
+          class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-violet-500/10 text-violet-700 dark:text-violet-300"
         >
           Komposit
         </span>
@@ -52,113 +56,133 @@ const bgpColorClass = computed(() => {
         {{ metrics.health }}
         <span class="text-xs font-medium text-(--muted)">/100</span>
       </div>
-      <div class="mt-1.5 text-xs text-(--muted) truncate">
-        {{ metrics.outageNote || 'Tidak ada gangguan kritis' }}
-      </div>
     </button>
 
-    <!-- 2. BGP & Active Probing -->
+    <!-- 2. BGP Visibility -->
     <button
       type="button"
-      class="mk-kpi p-4 text-left cursor-pointer"
-      :class="{ 'mk-kpi-active': activeKpi === 'bgp_probing' }"
-      @click="emit('select', 'bgp_probing')"
+      class="mk-kpi p-3.5 text-left cursor-pointer min-w-0"
+      :class="{ 'mk-kpi-active': activeKpi === 'bgp' }"
+      @click="emit('select', 'bgp')"
     >
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <span class="mk-section-title inline-flex items-center gap-1.5">
-          BGP &amp; Probing
+      <div class="flex items-center justify-between gap-1.5 mb-2">
+        <span class="mk-section-title inline-flex items-center gap-1 truncate">
+          BGP
           <span
-            class="inline-flex items-center justify-center size-4 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
-            title="Persentase blok IP (/24) yang masih terlihat di routing BGP global & merespons ping aktif dibanding baseline 7 hari."
+            class="inline-flex items-center justify-center size-4 shrink-0 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
+            title="Persentase blok IP (/24) yang masih terlihat di tabel routing BGP global dibanding baseline 7 hari."
           >
             ?
           </span>
         </span>
         <span
-          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300"
+          class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-blue-500/10 text-blue-700 dark:text-blue-300"
         >
           IODA
         </span>
       </div>
       <div class="text-2xl font-bold tracking-tight" :class="bgpColorClass">
         {{ metrics.bgpPct }}%
-        <span class="text-xs font-medium text-(--muted)">BGP</span>
       </div>
       <div class="mt-1.5 text-xs text-(--muted) truncate">
-        {{ metrics.bgpCount.toLocaleString('id-ID') }} /24s • Probing:
-        <strong class="text-(--text)">{{ metrics.probingPct }}%</strong>
+        {{ metrics.bgpCount.toLocaleString('id-ID') }} /24s visible
       </div>
     </button>
 
-    <!-- 3. RTT Latency & Loss -->
+    <!-- 3. Active Probing -->
     <button
       type="button"
-      class="mk-kpi p-4 text-left cursor-pointer"
+      class="mk-kpi p-3.5 text-left cursor-pointer min-w-0"
+      :class="{ 'mk-kpi-active': activeKpi === 'probing' }"
+      @click="emit('select', 'probing')"
+    >
+      <div class="flex items-center justify-between gap-1.5 mb-2">
+        <span class="mk-section-title inline-flex items-center gap-1 truncate">
+          Probing
+          <span
+            class="inline-flex items-center justify-center size-4 shrink-0 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
+            title="Persentase blok IP (/24) yang merespons ping aktif IODA dibanding baseline 7 hari."
+          >
+            ?
+          </span>
+        </span>
+        <span
+          class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+        >
+          IODA
+        </span>
+      </div>
+      <div class="text-2xl font-bold tracking-tight" :class="probingColorClass">
+        {{ metrics.probingPct }}%
+      </div>
+      <div class="mt-1.5 text-xs text-(--muted) truncate">
+        {{ metrics.probingCount.toLocaleString('id-ID') }} /24s up
+      </div>
+    </button>
+
+    <!-- 4. RTT Latency & Loss -->
+    <button
+      type="button"
+      class="mk-kpi p-3.5 text-left cursor-pointer min-w-0"
       :class="{ 'mk-kpi-active': activeKpi === 'latency_loss' }"
       @click="emit('select', 'latency_loss')"
     >
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <span class="mk-section-title inline-flex items-center gap-1.5">
+      <div class="flex items-center justify-between gap-1.5 mb-2">
+        <span class="mk-section-title inline-flex items-center gap-1 truncate">
           RTT &amp; Loss
           <span
-            class="inline-flex items-center justify-center size-4 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
+            class="inline-flex items-center justify-center size-4 shrink-0 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
             title="Waktu respons ping aktif (median & rentang p10–p90) serta persentase probe yang tidak mendapat balasan."
           >
             ?
           </span>
         </span>
         <span
-          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300"
+          class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-blue-500/10 text-blue-700 dark:text-blue-300"
         >
           IODA
         </span>
       </div>
-      <div class="text-2xl font-bold tracking-tight text-(--text)">
+      <div class="text-2xl font-bold tracking-tight" :class="latencyColorClass">
         {{ metrics.medianRtt }}
         <span class="text-xs font-medium text-(--muted)">ms</span>
       </div>
-      <div class="mt-1.5 text-xs text-(--muted) flex items-center justify-between gap-2">
-        <span>p10–p90: {{ metrics.rttP10 }}–{{ metrics.rttP90 }} ms</span>
-        <span>
-          Loss: <strong class="text-(--text)">{{ metrics.lossPct }}%</strong>
-        </span>
+      <div class="mt-1.5 text-xs text-(--muted) truncate">
+        Loss: <strong class="text-(--text)">{{ metrics.lossPct }}%</strong>
       </div>
     </button>
 
-    <!-- 4. Traffic & Quality (Cloudflare Radar) -->
+    <!-- 5. Traffic & Quality (Cloudflare Radar) -->
     <button
       type="button"
-      class="mk-kpi p-4 text-left cursor-pointer"
+      class="mk-kpi p-3.5 text-left cursor-pointer min-w-0 col-span-2 sm:col-span-1"
       :class="{ 'mk-kpi-active': activeKpi === 'traffic_quality' }"
       @click="emit('select', 'traffic_quality')"
     >
-      <div class="flex items-center justify-between gap-2 mb-2">
-        <span class="mk-section-title inline-flex items-center gap-1.5">
+      <div class="flex items-center justify-between gap-1.5 mb-2">
+        <span class="mk-section-title inline-flex items-center gap-1 truncate">
           Traffic &amp; IQI
           <span
-            class="inline-flex items-center justify-center size-4 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
-            title="Kecepatan download (IQI), perubahan trafik HTTP dibanding baseline, serta deteksi BGP Leaks/Hijacks dari Cloudflare Radar."
+            class="inline-flex items-center justify-center size-4 shrink-0 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
+            title="Estimasi kecepatan download & upload (IQI) serta perubahan trafik HTTP dibanding baseline dari Cloudflare Radar."
           >
             ?
           </span>
         </span>
         <span
-          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-700 dark:text-orange-300"
+          class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-orange-500/10 text-orange-700 dark:text-orange-300"
         >
-          CF Radar
+          {{ metrics.scope === 'province' ? 'CF Radar · ID' : 'CF Radar' }}
         </span>
       </div>
-      <div class="text-2xl font-bold tracking-tight text-(--text)">
+      <div class="text-2xl font-bold tracking-tight" :class="speedColorClass">
+        <span class="text-base align-baseline" aria-hidden="true">↓</span>
         {{ metrics.downloadMbps }}
         <span class="text-xs font-medium text-(--muted)">Mbps</span>
       </div>
-      <div class="mt-1.5 text-xs text-(--muted) flex items-center justify-between gap-2">
-        <span>
-          HTTP Δ: <strong class="text-(--text)">{{ metrics.httpDelta }}</strong>
-        </span>
-        <span>
-          BGP Events: <strong class="text-(--text)">{{ metrics.bgpEvents }}</strong>
-        </span>
+      <div class="mt-1.5 text-xs text-(--muted) truncate">
+        ↑ <strong class="text-(--text)">{{ metrics.uploadMbps }}</strong> Mbps • HTTP Δ:
+        <strong class="text-(--text)">{{ metrics.httpDelta }}</strong>
       </div>
     </button>
   </div>

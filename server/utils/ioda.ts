@@ -58,6 +58,7 @@ export async function fetchIodaSignals(params: {
   entityCode: string
   windowSeconds: number
 }): Promise<{
+  fetchedAt: string
   connectivity: SignalSeries
   probingDetails: ProbingDetailsSeries
   latestBgp?: number
@@ -138,6 +139,7 @@ export async function fetchIodaSignals(params: {
     }
 
     const result = {
+      fetchedAt: new Date().toISOString(),
       connectivity: {
         labels,
         gtr: resampleToLength(normalizeSeriesToPercent(gtrRaw), targetLen),

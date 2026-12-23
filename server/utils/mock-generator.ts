@@ -35,7 +35,7 @@ function hashSeed(input: string): number {
 
 function buildNationalMetrics(): OverviewMetrics {
   return {
-    title: 'Indonesia — Ringkasan Nasional',
+    title: 'Ringkasan Nasional',
     shortName: 'Indonesia',
     scope: 'national',
     entityId: 'ID',
@@ -123,7 +123,31 @@ function buildIspMetrics(ispId: string): OverviewMetrics {
 }
 
 function buildAsnMetrics(asnCode: string): OverviewMetrics {
-  const asn = INDONESIA_ASNS.find(a => a.code === asnCode) ?? INDONESIA_ASNS[0]!
+  const asn = INDONESIA_ASNS.find(a => a.code === asnCode)
+  if (!asn) {
+    return {
+      title: `AS${asnCode}`,
+      shortName: `AS${asnCode}`,
+      scope: 'asn',
+      entityId: asnCode,
+      health: 95,
+      status: classifyHealthStatus(95),
+      bgpCount: 0,
+      bgpPct: 99,
+      probingCount: 0,
+      probingPct: 97,
+      medianRtt: 240,
+      rttP10: 220,
+      rttP90: 265,
+      lossPct: 38,
+      downloadMbps: 0,
+      uploadMbps: 0,
+      jitterMs: 0,
+      httpDelta: '0%',
+      bgpEvents: 0,
+      ddosLevel: 'Rendah'
+    }
+  }
   return {
     title: `AS${asn.code} — ${asn.name}`,
     shortName: `AS${asn.code}`,

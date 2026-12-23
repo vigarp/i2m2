@@ -269,21 +269,15 @@ watch([() => props.details, viewMode, showRtt, showLoss, isDark], () => {
     <div
       class="px-4 py-3 border-b border-(--border) flex flex-wrap items-center justify-between gap-2"
     >
-      <div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-sm font-semibold text-(--text)">
-            Active Probing Details for {{ entityName }}
-          </h2>
-          <span
-            class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300"
-          >
-            IODA Probing
-          </span>
-        </div>
-        <p class="text-xs text-(--muted) mt-0.5">
-          Round-Trip Time (RTT) Latency (median + rentang p10–p90) dan persentase Probe/Response
-          Loss
-        </p>
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-semibold text-(--text)">
+          Active Probing Details for {{ entityName }}
+        </h2>
+        <span
+          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300"
+        >
+          IODA Probing
+        </span>
       </div>
 
       <div

@@ -1,5 +1,42 @@
 import type { AsnSummary, IspGroup, ProvinceSummary } from '../types/health'
 
+// Official Kemendagri/BPS 2-digit province codes (west-to-east order)
+export const PROVINCE_REGION_CODES: Record<string, string> = {
+  '1713': '11', // Aceh
+  '1735': '12', // Sumatera Utara
+  '1739': '13', // Sumatera Barat
+  '1736': '14', // Riau
+  '1732': '15', // Jambi
+  '1722': '16', // Sumatera Selatan
+  '1717': '17', // Bengkulu
+  '1721': '18', // Lampung
+  '1723': '19', // Kep. Bangka Belitung
+  '1730': '21', // Kepulauan Riau
+  '1719': '31', // DKI Jakarta (Jakarta Raya)
+  '1715': '32', // Jawa Barat
+  '1716': '33', // Jawa Tengah
+  '1740': '34', // DI Yogyakarta
+  '1725': '35', // Jawa Timur
+  '1718': '36', // Banten
+  '1724': '51', // Bali
+  '1742': '52', // Nusa Tenggara Barat
+  '1727': '53', // Nusa Tenggara Timur
+  '1720': '61', // Kalimantan Barat
+  '1733': '62', // Kalimantan Tengah
+  '1726': '63', // Kalimantan Selatan
+  '1714': '64', // Kalimantan Timur
+  '1737': '71', // Sulawesi Utara
+  '1744': '72', // Sulawesi Tengah
+  '1728': '73', // Sulawesi Selatan
+  '1743': '74', // Sulawesi Tenggara
+  '1731': '75', // Gorontalo
+  '1729': '76', // Sulawesi Barat
+  '1741': '81', // Maluku
+  '1738': '82', // Maluku Utara
+  '1734': '92', // Papua Barat (Irian Jaya Barat)
+  '1745': '91' // Papua
+}
+
 export const INDONESIA_PROVINCES: ProvinceSummary[] = [
   {
     code: '1713',
@@ -372,7 +409,7 @@ export const INDONESIA_PROVINCES: ProvinceSummary[] = [
 export const INDONESIA_ASNS: AsnSummary[] = [
   {
     code: '7713',
-    name: 'TELKOMNET-AS-AP (Telkom Indonesia)',
+    name: 'TELKOMNET-AS-AP (Telkom / IndiHome)',
     ispId: 'telkom',
     health: 97,
     bgpCount: 18420,
@@ -389,7 +426,7 @@ export const INDONESIA_ASNS: AsnSummary[] = [
   },
   {
     code: '17974',
-    name: 'TELKOMNET-AS2-AP (Telkom Mobile/Fixed)',
+    name: 'TELKOMNET-AS2-AP (Telkom)',
     ispId: 'telkom',
     health: 96,
     bgpCount: 6150,
@@ -405,8 +442,25 @@ export const INDONESIA_ASNS: AsnSummary[] = [
     ddosLevel: 'Rendah (0.9%)'
   },
   {
+    code: '23693',
+    name: 'TELKOMSEL-ASN-ID (Telkomsel)',
+    ispId: 'telkomsel',
+    health: 96,
+    bgpCount: 4120,
+    bgpPct: 99.7,
+    probingCount: 1580,
+    probingPct: 97.9,
+    medianRtt: 235,
+    lossPct: 36.4,
+    downloadMbps: 44.2,
+    uploadMbps: 17.1,
+    jitterMs: 8.0,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.0%)'
+  },
+  {
     code: '4761',
-    name: 'INDOSAT-INP-AP (Indosat Ooredoo)',
+    name: 'INDOSAT-INP-AP (Indosat / IOH)',
     ispId: 'indosat',
     health: 94,
     bgpCount: 7240,
@@ -423,7 +477,7 @@ export const INDONESIA_ASNS: AsnSummary[] = [
   },
   {
     code: '24203',
-    name: 'XL-AS-ID (XL Axiata)',
+    name: 'NAPXLNET-AS-ID (XL Axiata)',
     ispId: 'xl',
     health: 95,
     bgpCount: 5180,
@@ -439,6 +493,40 @@ export const INDONESIA_ASNS: AsnSummary[] = [
     ddosLevel: 'Rendah (1.4%)'
   },
   {
+    code: '139994',
+    name: 'XLNET-FTTH-ID (XL Satu Fiber)',
+    ispId: 'xl',
+    health: 95,
+    bgpCount: 1240,
+    bgpPct: 99.6,
+    probingCount: 480,
+    probingPct: 97.5,
+    medianRtt: 231,
+    lossPct: 35.1,
+    downloadMbps: 52.4,
+    uploadMbps: 24.8,
+    jitterMs: 7.2,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (0.9%)'
+  },
+  {
+    code: '133798',
+    name: 'SMARTFREN-AS-ID (Smartfren)',
+    ispId: 'smartfren',
+    health: 93,
+    bgpCount: 1920,
+    bgpPct: 99.2,
+    probingCount: 690,
+    probingPct: 96.4,
+    medianRtt: 242,
+    lossPct: 39.2,
+    downloadMbps: 29.8,
+    uploadMbps: 11.4,
+    jitterMs: 9.6,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.3%)'
+  },
+  {
     code: '17451',
     name: 'BIZNET-AS-AP (Biznet Networks)',
     ispId: 'biznet',
@@ -452,6 +540,23 @@ export const INDONESIA_ASNS: AsnSummary[] = [
     downloadMbps: 68.4,
     uploadMbps: 44.2,
     jitterMs: 5.2,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (0.6%)'
+  },
+  {
+    code: '38482',
+    name: 'BIZNET2-AS-ID (Biznet)',
+    ispId: 'biznet',
+    health: 97,
+    bgpCount: 980,
+    bgpPct: 99.8,
+    probingCount: 390,
+    probingPct: 98.5,
+    medianRtt: 221,
+    lossPct: 31.0,
+    downloadMbps: 64.0,
+    uploadMbps: 41.0,
+    jitterMs: 5.6,
     bgpEvents: 0,
     ddosLevel: 'Rendah (0.6%)'
   },
@@ -473,8 +578,42 @@ export const INDONESIA_ASNS: AsnSummary[] = [
     ddosLevel: 'Rendah (0.8%)'
   },
   {
-    code: '4795',
-    name: 'INDONET-AS-AP (Indonet / CBN Group)',
+    code: '9905',
+    name: 'LINKNET-ID-AP (Link Net / First Media)',
+    ispId: 'linknet',
+    health: 93,
+    bgpCount: 1920,
+    bgpPct: 99.2,
+    probingCount: 740,
+    probingPct: 96.1,
+    medianRtt: 236,
+    lossPct: 37.6,
+    downloadMbps: 41.4,
+    uploadMbps: 16.2,
+    jitterMs: 8.3,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.5%)'
+  },
+  {
+    code: '9341',
+    name: 'ICONPLN-ID-AP-ISP (ICONNET)',
+    ispId: 'iconnet',
+    health: 95,
+    bgpCount: 2680,
+    bgpPct: 99.5,
+    probingCount: 1020,
+    probingPct: 97.4,
+    medianRtt: 232,
+    lossPct: 35.9,
+    downloadMbps: 48.6,
+    uploadMbps: 29.4,
+    jitterMs: 7.5,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.0%)'
+  },
+  {
+    code: '135478',
+    name: 'ASN-CBNBroadband (CBN)',
     ispId: 'cbn',
     health: 95,
     bgpCount: 1680,
@@ -490,52 +629,116 @@ export const INDONESIA_ASNS: AsnSummary[] = [
     ddosLevel: 'Rendah (1.1%)'
   },
   {
-    code: '23700',
-    name: 'LINKNET-AS-ID (First Media / Link Net)',
-    ispId: 'linknet',
-    health: 79,
-    bgpCount: 1920,
-    bgpPct: 94.8,
-    probingCount: 640,
-    probingPct: 80.5,
-    medianRtt: 268,
-    lossPct: 47.6,
-    downloadMbps: 31.4,
-    uploadMbps: 11.2,
-    jitterMs: 14.3,
-    bgpEvents: 1,
-    ddosLevel: 'Meningkat (4.1%)'
+    code: '4795',
+    name: 'INDONET-AS-AP (Indonet)',
+    ispId: 'indonet',
+    health: 95,
+    bgpCount: 1120,
+    bgpPct: 99.5,
+    probingCount: 440,
+    probingPct: 97.6,
+    medianRtt: 229,
+    lossPct: 33.8,
+    downloadMbps: 51.2,
+    uploadMbps: 28.0,
+    jitterMs: 7.0,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.0%)'
   },
   {
-    code: '139952',
-    name: 'TRIDATA-AS-ID (Tridata Nusantara)',
-    ispId: 'other',
-    health: 48,
-    bgpCount: 145,
-    bgpPct: 71.5,
-    probingCount: 38,
-    probingPct: 54.0,
-    medianRtt: 318,
-    lossPct: 68.2,
-    downloadMbps: 14.2,
-    uploadMbps: 5.1,
-    jitterMs: 24.5,
-    bgpEvents: 2,
-    ddosLevel: 'Tinggi (6.5%)'
+    code: '17670',
+    name: 'MNCKABELMEDIACOM-ID (MNC Play)',
+    ispId: 'mncplay',
+    health: 93,
+    bgpCount: 1410,
+    bgpPct: 99.1,
+    probingCount: 510,
+    probingPct: 96.2,
+    medianRtt: 237,
+    lossPct: 37.2,
+    downloadMbps: 44.5,
+    uploadMbps: 22.1,
+    jitterMs: 7.9,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.2%)'
+  },
+  {
+    code: '23947',
+    name: 'MORATELINDONAP-AS-ID (Moratelindo / Oxygen.id)',
+    ispId: 'moratel',
+    health: 96,
+    bgpCount: 2390,
+    bgpPct: 99.7,
+    probingCount: 920,
+    probingPct: 98.1,
+    medianRtt: 226,
+    lossPct: 32.8,
+    downloadMbps: 58.3,
+    uploadMbps: 34.7,
+    jitterMs: 6.4,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (0.9%)'
+  },
+  {
+    code: '4800',
+    name: 'LINTASARTA-AS-AP (Lintasarta)',
+    ispId: 'lintasarta',
+    health: 95,
+    bgpCount: 1850,
+    bgpPct: 99.6,
+    probingCount: 730,
+    probingPct: 97.7,
+    medianRtt: 230,
+    lossPct: 34.4,
+    downloadMbps: 47.0,
+    uploadMbps: 26.5,
+    jitterMs: 7.1,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.1%)'
+  },
+  {
+    code: '38758',
+    name: 'HYPERNET-AS-ID (Hypernet)',
+    ispId: 'hypernet',
+    health: 94,
+    bgpCount: 920,
+    bgpPct: 99.4,
+    probingCount: 360,
+    probingPct: 96.9,
+    medianRtt: 233,
+    lossPct: 35.6,
+    downloadMbps: 46.2,
+    uploadMbps: 24.9,
+    jitterMs: 7.6,
+    bgpEvents: 0,
+    ddosLevel: 'Rendah (1.1%)'
   }
 ]
 
 export const INDONESIA_ISPS: IspGroup[] = [
   {
     id: 'telkom',
-    name: 'Telkom Indonesia (IndiHome / Telkomsel)',
+    name: 'Telkom Indonesia (IndiHome)',
     shortName: 'Telkom',
     asns: ['7713', '17974']
   },
+  { id: 'telkomsel', name: 'Telkomsel', shortName: 'Telkomsel', asns: ['23693'] },
   { id: 'indosat', name: 'Indosat Ooredoo Hutchison (IOH)', shortName: 'Indosat', asns: ['4761'] },
-  { id: 'xl', name: 'XL Axiata', shortName: 'XL Axiata', asns: ['24203'] },
-  { id: 'biznet', name: 'Biznet Networks', shortName: 'Biznet', asns: ['17451'] },
+  { id: 'xl', name: 'XL Axiata / XL Satu', shortName: 'XL Axiata', asns: ['24203', '139994'] },
+  { id: 'smartfren', name: 'Smartfren', shortName: 'Smartfren', asns: ['133798'] },
+  { id: 'biznet', name: 'Biznet Networks', shortName: 'Biznet', asns: ['17451', '38482'] },
   { id: 'myrepublic', name: 'MyRepublic Indonesia', shortName: 'MyRepublic', asns: ['63859'] },
-  { id: 'cbn', name: 'Indonet / CBN', shortName: 'CBN', asns: ['4795'] },
-  { id: 'linknet', name: 'Link Net / First Media', shortName: 'Link Net', asns: ['23700'] }
+  { id: 'linknet', name: 'Link Net / First Media', shortName: 'Link Net', asns: ['9905'] },
+  { id: 'iconnet', name: 'ICONNET (PLN Icon Plus)', shortName: 'ICONNET', asns: ['9341'] },
+  { id: 'cbn', name: 'CBN Broadband', shortName: 'CBN', asns: ['135478'] },
+  { id: 'indonet', name: 'Indonet', shortName: 'Indonet', asns: ['4795'] },
+  { id: 'mncplay', name: 'MNC Play', shortName: 'MNC Play', asns: ['17670'] },
+  {
+    id: 'moratel',
+    name: 'Moratelindo / Oxygen.id',
+    shortName: 'Moratelindo',
+    asns: ['23947']
+  },
+  { id: 'lintasarta', name: 'Lintasarta', shortName: 'Lintasarta', asns: ['4800'] },
+  { id: 'hypernet', name: 'Hypernet', shortName: 'Hypernet', asns: ['38758'] }
 ]

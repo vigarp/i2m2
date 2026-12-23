@@ -29,13 +29,6 @@ function statusBadge(status: string): { cls: string; label: string } {
             : 'ASN / ISP Outages Related to Indonesia'
         }}
       </h2>
-      <p class="text-xs text-(--muted) mt-0.5">
-        {{
-          mode === 'regional'
-            ? 'Klik baris provinsi untuk langsung memeriksa sinyal konektivitas & probing detailnya'
-            : 'Gabungan deteksi IODA & Cloudflare Radar — klik baris untuk masuk ke tampilan ASN'
-        }}
-      </p>
     </div>
 
     <div class="overflow-x-auto">
@@ -55,8 +48,11 @@ function statusBadge(status: string): { cls: string; label: string } {
           <tr
             v-for="item in regionalItems"
             :key="item.code"
-            class="hover:bg-(--hover) cursor-pointer transition-colors"
+            tabindex="0"
+            class="hover:bg-(--hover) cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--accent)"
             @click="emit('select-province', item.code)"
+            @keydown.enter="emit('select-province', item.code)"
+            @keydown.space.prevent="emit('select-province', item.code)"
           >
             <td class="px-4 py-3 font-semibold text-(--text)">{{ item.name }}</td>
             <td class="px-4 py-3">
@@ -91,8 +87,11 @@ function statusBadge(status: string): { cls: string; label: string } {
           <tr
             v-for="item in asnItems"
             :key="item.code"
-            class="hover:bg-(--hover) cursor-pointer transition-colors"
+            tabindex="0"
+            class="hover:bg-(--hover) cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--accent)"
             @click="emit('select-asn', item.code)"
+            @keydown.enter="emit('select-asn', item.code)"
+            @keydown.space.prevent="emit('select-asn', item.code)"
           >
             <td class="px-4 py-3 font-mono font-semibold text-(--text)">AS{{ item.code }}</td>
             <td class="px-4 py-3 text-(--text)">{{ item.name }}</td>

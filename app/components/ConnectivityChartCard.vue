@@ -203,20 +203,15 @@ watch([() => props.series, () => props.isNational, viewMode, selectedSignals, is
     <div
       class="px-4 py-3 border-b border-(--border) flex flex-wrap items-center justify-between gap-2"
     >
-      <div>
-        <div class="flex items-center gap-2">
-          <h2 class="text-sm font-semibold text-(--text)">
-            Internet Connectivity for {{ entityName }}
-          </h2>
-          <span
-            class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300"
-          >
-            IODA Signals
-          </span>
-        </div>
-        <p class="text-xs text-(--muted) mt-0.5">
-          Sinyal ternormalisasi (0–100%) • Geser brush di bawah untuk zoom rentang waktu
-        </p>
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-semibold text-(--text)">
+          Internet Connectivity for {{ entityName }}
+        </h2>
+        <span
+          class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300"
+        >
+          IODA Signals
+        </span>
       </div>
 
       <div

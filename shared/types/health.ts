@@ -1,8 +1,8 @@
 export type ScopeMode = 'national' | 'province' | 'isp' | 'asn'
 export type TimeRange = '24h' | '48h' | '7d'
 export type HealthStatus = 'healthy' | 'degraded' | 'outage'
-export type KpiKey = 'health' | 'bgp_probing' | 'latency_loss' | 'traffic_quality'
-export type MapSubMetric = 'probingPct' | 'bgpPct' | 'latency' | 'loss'
+export type KpiKey = 'health' | 'bgp' | 'probing' | 'latency_loss' | 'traffic_quality'
+export type MapSubMetric = 'latency' | 'loss'
 export type SortMode = 'asc' | 'desc' | 'name'
 export type ChartViewMode = 'stacked' | 'overlay'
 export type DashboardTab = 'overview' | 'regional-outages' | 'asn-outages'
@@ -100,6 +100,8 @@ export interface OverviewResponse {
   dataSource: {
     iodaLive: boolean
     cfRadarLive: boolean
+    iodaFetchedAt?: string
+    cfRadarFetchedAt?: string
   }
   metrics: OverviewMetrics
   provinces: ProvinceSummary[]
