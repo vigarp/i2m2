@@ -30,8 +30,10 @@ const hasInsights = computed(() => {
 
 const hasDdosSeries = computed(() => Boolean(props.ddos && props.ddos.labels.length > 0))
 
+const hasTrafficSeries = computed(() => props.traffic.labels.length > 0)
+
 function renderChart() {
-  if (!chart) return
+  if (!chart || !hasTrafficSeries.value) return
   const mutedColor = isDark.value ? '#94a3b8' : '#64748b'
   const splitColor = isDark.value ? '#334155' : '#e2e8f0'
 
@@ -192,7 +194,7 @@ watch([() => props.ddos, isDark], async () => {
         <span
           class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-500/10 text-orange-700 dark:text-orange-300"
         >
-          {{ isLive ? 'CF Radar Live' : 'CF Radar (Sample)' }}
+          {{ isLive ? 'CF Radar Live' : 'CF Radar Offline' }}
         </span>
       </div>
     </div>
@@ -202,7 +204,13 @@ watch([() => props.ddos, isDark], async () => {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-7">
           <div class="text-xs font-semibold text-(--text) mb-2">HTTP Traffic vs Baseline (WIB)</div>
-          <div ref="chartRef" class="w-full h-60" />
+          <div
+            v-if="!hasTrafficSeries"
+            class="h-60 flex items-center justify-center rounded-lg border border-dashed border-(--border) text-xs text-(--muted)"
+          >
+            Data trafik HTTP Cloudflare Radar sementara tidak tersedia.
+          </div>
+          <div v-show="hasTrafficSeries" ref="chartRef" class="w-full h-60" />
         </div>
 
         <div class="lg:col-span-5 flex flex-col justify-between gap-3">

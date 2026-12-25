@@ -14,7 +14,7 @@ import {
 import { getCachedValue } from '../../utils/cache'
 import { classifyHealthStatus, computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
-import { buildBaselineMetrics, generateFallbackSeries } from '../../utils/mock-generator'
+import { buildBaselineMetrics, createEmptySeries } from '../../utils/metrics-builder'
 import { parseEntityId, parseScope, parseTimeRange, rangeToSeconds } from '../../utils/validators'
 import { ASNS_CACHE_KEY, type AsnsHealthResponse } from './asns.get'
 import { PROVINCES_CACHE_KEY, type ProvincesHealthResponse } from './provinces.get'
@@ -40,7 +40,7 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
   const windowSeconds = rangeToSeconds(range)
 
   const metrics = buildBaselineMetrics(scope, entityId)
-  const fallback = generateFallbackSeries(metrics, range)
+  const emptySeries = createEmptySeries()
 
   const targetAsnCodes: string[] =
     scope === 'isp'
@@ -313,9 +313,9 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     provinces,
     asns,
     isps: INDONESIA_ISPS,
-    connectivity: primaryIoda?.connectivity ?? fallback.connectivity,
-    probingDetails: primaryIoda?.probingDetails ?? fallback.probingDetails,
-    radarTraffic: radarHttp.series ?? fallback.radarTraffic,
+    connectivity: primaryIoda?.connectivity ?? emptySeries.connectivity,
+    probingDetails: primaryIoda?.probingDetails ?? emptySeries.probingDetails,
+    radarTraffic: radarHttp.series ?? emptySeries.radarTraffic,
     radarInsights: radarInsights.insights,
     radarDdos: radarDdos.ddos
   }

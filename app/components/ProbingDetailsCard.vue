@@ -25,8 +25,10 @@ function toggleMetric(metric: 'rtt' | 'loss') {
   }
 }
 
+const hasData = computed(() => props.details.labels.length > 0)
+
 function renderChart() {
-  if (!chart || !chartRef.value) return
+  if (!chart || !chartRef.value || !hasData.value) return
   const textColor = isDark.value ? '#cbd5e1' : '#334155'
   const mutedColor = isDark.value ? '#94a3b8' : '#64748b'
   const splitColor = isDark.value ? '#334155' : '#e2e8f0'
@@ -340,7 +342,10 @@ watch([() => props.details, viewMode, showRtt, showLoss, isDark], () => {
         </button>
       </div>
 
-      <div ref="chartRef" class="w-full" />
+      <div v-if="!hasData" class="py-12 text-center text-xs text-(--muted)">
+        Data detail Active Probing IODA sementara tidak tersedia untuk entitas ini.
+      </div>
+      <div v-show="hasData" ref="chartRef" class="w-full" />
     </div>
   </div>
 </template>

@@ -199,13 +199,13 @@ const iodaUpdatedLabel = computed(() =>
 )
 const iodaUpdatedTitle = computed(() => {
   const ds = overview.value?.dataSource
-  if (!ds?.iodaLive) return 'Fallback Sample Data'
+  if (!ds?.iodaLive) return 'Data IODA sementara tidak tersedia'
   const ts = formatWibTime(ds.iodaFetchedAt)
   return ts ? `Terakhir fetch dari IODA: ${ts} WIB (cache 5 mnt)` : 'Terhubung ke IODA API v2'
 })
 const cfUpdatedTitle = computed(() => {
   const ds = overview.value?.dataSource
-  if (!ds?.cfRadarLive) return 'Set CF_RADAR_TOKEN di .env'
+  if (!ds?.cfRadarLive) return 'Data Cloudflare Radar sementara tidak tersedia'
   const ts = formatWibTime(ds.cfRadarFetchedAt)
   return ts
     ? `Terakhir fetch dari Cloudflare Radar: ${ts} WIB (cache 5 mnt)`
@@ -254,14 +254,14 @@ const cfUpdatedTitle = computed(() => {
           class="px-2 py-0.5 rounded-full border border-(--border) bg-(--surface)"
           :title="iodaUpdatedTitle"
         >
-          IODA: {{ overview?.dataSource.iodaLive ? 'Live' : 'Sample' }}
+          IODA: {{ overview?.dataSource.iodaLive ? 'Live' : 'Offline' }}
           <template v-if="iodaUpdatedLabel"> • {{ iodaUpdatedLabel }}</template>
         </span>
         <span
           class="px-2 py-0.5 rounded-full border border-(--border) bg-(--surface)"
           :title="cfUpdatedTitle"
         >
-          CF Radar: {{ overview?.dataSource.cfRadarLive ? 'Live' : 'Sample' }}
+          CF Radar: {{ overview?.dataSource.cfRadarLive ? 'Live' : 'Offline' }}
         </span>
       </div>
     </div>
