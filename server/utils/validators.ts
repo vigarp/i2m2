@@ -1,15 +1,10 @@
 import type { ScopeMode, TimeRange } from '../../shared/types/health'
-import {
-  INDONESIA_ASNS,
-  INDONESIA_ISPS,
-  INDONESIA_PROVINCES
-} from '../../shared/constants/indonesia'
+import { INDONESIA_ASNS, INDONESIA_PROVINCES } from '../../shared/constants/indonesia'
 
-const VALID_SCOPES = new Set<ScopeMode>(['national', 'province', 'isp', 'asn'])
+const VALID_SCOPES = new Set<ScopeMode>(['national', 'province', 'asn'])
 const VALID_RANGES = new Set<TimeRange>(['24h', '48h', '7d'])
 const PROVINCE_CODE_PATTERN = /^\d{3,5}$/
 const ASN_CODE_PATTERN = /^\d{1,10}$/
-const ISP_ID_PATTERN = /^[a-z0-9-]{2,24}$/
 
 export function parseScope(raw: unknown): ScopeMode {
   if (typeof raw === 'string' && VALID_SCOPES.has(raw as ScopeMode)) {
@@ -35,13 +30,6 @@ export function parseEntityId(scope: ScopeMode, raw: unknown): string {
       return value
     }
     return '1719'
-  }
-
-  if (scope === 'isp') {
-    if (ISP_ID_PATTERN.test(value) && INDONESIA_ISPS.some(i => i.id === value)) {
-      return value
-    }
-    return 'telkom'
   }
 
   if (ASN_CODE_PATTERN.test(value)) {

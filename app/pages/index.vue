@@ -13,7 +13,7 @@ import type {
 const route = useRoute()
 const router = useRouter()
 
-const VALID_SCOPES: ScopeMode[] = ['national', 'province', 'isp', 'asn']
+const VALID_SCOPES: ScopeMode[] = ['national', 'province', 'asn']
 const VALID_RANGES: TimeRange[] = ['24h', '48h', '7d']
 const VALID_TABS: DashboardTab[] = ['overview', 'regional-outages', 'asn-outages']
 const VALID_KPIS: KpiKey[] = ['health', 'bgp', 'probing', 'latency_loss', 'traffic_quality']
@@ -35,9 +35,7 @@ const initialId =
       ? rawId
       : initialScope === 'province'
         ? '1719'
-        : initialScope === 'isp'
-          ? 'telkom'
-          : '7713'
+        : '7713'
 
 const range = useState<TimeRange>('i2m2:range', () => initialRange)
 range.value = initialRange
@@ -128,7 +126,6 @@ function onScopeChange(nextScope: ScopeMode) {
   scope.value = nextScope
   if (nextScope === 'national') entityId.value = 'ID'
   else if (nextScope === 'province') entityId.value = '1719'
-  else if (nextScope === 'isp') entityId.value = 'telkom'
   else entityId.value = '7713'
 }
 
@@ -336,7 +333,6 @@ const cfUpdatedTitle = computed(() => {
         :scope="scope"
         :entity-id="entityId"
         :provinces="mergedProvinces"
-        :isps="overview.isps"
         :asns="mergedAsns"
         @update:scope="onScopeChange"
         @update:entity-id="val => (entityId = val)"
@@ -376,18 +372,12 @@ const cfUpdatedTitle = computed(() => {
             <div class="lg:col-span-8 min-h-0 lg:h-full">
               <ClientOnly>
                 <SpeedComparisonCard
-                  v-if="activeKpi === 'traffic_quality' || scope === 'isp' || scope === 'asn'"
+                  v-if="activeKpi === 'traffic_quality' || scope === 'asn'"
                   :asns="mergedAsns"
                   :scope="scope"
                   :active-kpi="activeKpi"
                   :sub-metric="subMetric"
-                  :selected-asn-codes="
-                    scope === 'asn'
-                      ? [entityId]
-                      : scope === 'isp'
-                        ? (overview.metrics.memberAsns?.map(a => a.code) ?? [])
-                        : []
-                  "
+                  :selected-asn-codes="scope === 'asn' ? [entityId] : []"
                   @select-asn="selectAsn"
                   @update:sub-metric="val => (subMetric = val)"
                 />
@@ -453,31 +443,55 @@ const cfUpdatedTitle = computed(() => {
             </div>
           </div>
 
-          <!-- IODA Connectivity Chart -->
-          <ClientOnly>
-            <ConnectivityChartCard
-              :entity-name="overview.metrics.shortName"
-              :is-national="scope === 'national'"
-              :series="overview.connectivity"
-            />
-          </ClientOnly>
+          <!-- Split 2 Columns: IODA (Left) vs Cloudflare Radar (Right) -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+            <div class="flex flex-col gap-4 min-w-0">
+              <ClientOnly>
+                <ConnectivityChartCard
+                  :entity-name="overview.metrics.shortName"
+                  :is-national="scope === 'national'"
+                  :series="overview.connectivity"
+                />
+              </ClientOnly>
 
-          <!-- IODA Active Probing Details -->
-          <ClientOnly>
-            <ProbingDetailsCard
-              :entity-name="overview.metrics.shortName"
-              :details="overview.probingDetails"
-            />
-          </ClientOnly>
+              <ClientOnly>
+                <ProbingDetailsCard
+                  :entity-name="overview.metrics.shortName"
+                  :details="overview.probingDetails"
+                />
+              </ClientOnly>
+            </div>
 
-          <!-- Cloudflare Radar Insights -->
+            <div class="min-w-0">
+              <ClientOnly>
+                <CloudflareRadarCard
+                  :metrics="overview.metrics"
+                  :traffic="overview.radarTraffic"
+                  :insights="overview.radarInsights"
+                  :ddos="overview.radarDdos"
+                  :is-live="overview.dataSource.cfRadarLive"
+                />
+              </ClientOnly>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Routing (BGP & RPKI) — National & ASN only -->
+        <section
+          v-if="scope !== 'province' && overview.radarRouting"
+          class="rounded-2xl border border-(--border)/60 bg-(--surface)/35 p-3.5 sm:p-4 flex flex-col gap-4"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="mk-section-title">Routing</h2>
+          </div>
+
           <ClientOnly>
-            <CloudflareRadarCard
-              :metrics="overview.metrics"
-              :traffic="overview.radarTraffic"
-              :insights="overview.radarInsights"
-              :ddos="overview.radarDdos"
+            <RoutingSectionCard
+              :entity-name="overview.metrics.shortName"
+              :scope="scope"
+              :routing="overview.radarRouting"
               :is-live="overview.dataSource.cfRadarLive"
+              @select-asn="selectAsn"
             />
           </ClientOnly>
         </section>

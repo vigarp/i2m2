@@ -1,4 +1,4 @@
-export type ScopeMode = 'national' | 'province' | 'isp' | 'asn'
+export type ScopeMode = 'national' | 'province' | 'asn'
 export type TimeRange = '24h' | '48h' | '7d'
 export type HealthStatus = 'healthy' | 'degraded' | 'outage'
 export type KpiKey = 'health' | 'bgp' | 'probing' | 'latency_loss' | 'traffic_quality'
@@ -25,7 +25,6 @@ export interface ProvinceSummary {
 export interface AsnSummary {
   code: string
   name: string
-  ispId: string
   hasData: boolean
   health: number | null
   bgpCount: number | null
@@ -39,13 +38,6 @@ export interface AsnSummary {
   jitterMs: number | null
   bgpEvents: number | null
   ddosLevel: string
-}
-
-export interface IspGroup {
-  id: string
-  name: string
-  shortName: string
-  asns: string[]
 }
 
 export interface SignalSeries {
@@ -67,9 +59,9 @@ export interface ProbingDetailsSeries {
 
 export interface RadarTrafficSeries {
   labels: string[]
-  baseline: Array<number | null>
-  actual: Array<number | null>
-  anomalyStartIndex: number
+  totalBytesDelta: Array<number | null>
+  httpBytesDelta: Array<number | null>
+  httpRequestsDelta: Array<number | null>
 }
 
 export interface RadarHttpInsights {
@@ -98,6 +90,47 @@ export interface BgpSecurityEventItem {
   status: 'ongoing' | 'finished'
   startedAt: string
   durationLabel: string
+}
+
+export interface RadarRoutingStats {
+  distinctOrigins: number
+  distinctPrefixes: number
+  prefixesIpv4: number
+  prefixesIpv6: number
+  routesTotal: number
+  routesValid: number
+  routesUnknown: number
+  routesInvalid: number
+  validPct: number
+  unknownPct: number
+  invalidPct: number
+}
+
+export interface RadarBgpUpdatesSeries {
+  labels: string[]
+  updates: Array<number | null>
+}
+
+export interface RadarAnnouncedPrefix {
+  prefix: string
+  visibilityPct: number
+  rpki: 'Valid' | 'Invalid' | 'Unknown'
+}
+
+export interface RadarAsnRelationship {
+  asn: string
+  name: string
+  country: string
+  type: 'Upstream' | 'Downstream' | 'Peer'
+}
+
+export interface RadarRoutingData {
+  stats?: RadarRoutingStats
+  updates?: RadarBgpUpdatesSeries
+  recentEvents: BgpSecurityEventItem[]
+  prefixes?: RadarAnnouncedPrefix[]
+  totalPrefixCount?: number
+  relationships?: RadarAsnRelationship[]
 }
 
 export interface RadarOutageAnnotationItem {
@@ -131,11 +164,13 @@ export interface OverviewMetrics {
   downloadMbps: number
   uploadMbps: number
   jitterMs: number
+  jitterLoadedMs?: number
+  latencyIdleMs?: number
+  latencyLoadedMs?: number
   httpDelta: string
   bgpEvents: number
   ddosLevel: string
   outageNote?: string
-  memberAsns?: AsnSummary[]
 }
 
 export interface OverviewResponse {
@@ -150,12 +185,12 @@ export interface OverviewResponse {
   metrics: OverviewMetrics
   provinces: ProvinceSummary[]
   asns: AsnSummary[]
-  isps: IspGroup[]
   connectivity: SignalSeries
   probingDetails: ProbingDetailsSeries
   radarTraffic: RadarTrafficSeries
   radarInsights?: RadarHttpInsights
   radarDdos?: RadarDdosTimeseries
+  radarRouting?: RadarRoutingData
 }
 
 export interface RegionalOutageItem {

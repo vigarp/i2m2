@@ -1,4 +1,4 @@
-import type { AsnSummary, IspGroup, ProvinceSummary } from '../types/health'
+import type { AsnSummary, ProvinceSummary } from '../types/health'
 
 // Official Kemendagri/BPS 2-digit province codes (west-to-east order)
 export const PROVINCE_REGION_CODES: Record<string, string> = {
@@ -35,6 +35,43 @@ export const PROVINCE_REGION_CODES: Record<string, string> = {
   '1738': '82', // Maluku Utara
   '1734': '92', // Papua Barat (Irian Jaya Barat)
   '1745': '91' // Papua
+}
+
+// Mapping from IODA region code to Cloudflare Radar ADM1 geoId
+export const PROVINCE_CF_GEO_IDS: Record<string, string> = {
+  '1713': '1215638', // Aceh
+  '1735': '1213642', // Sumatera Utara (North Sumatra)
+  '1739': '1626197', // Sumatera Barat (West Sumatra)
+  '1736': '1629652', // Riau
+  '1732': '1642856', // Jambi
+  '1722': '1626196', // Sumatera Selatan (South Sumatra)
+  '1717': '1649147', // Bengkulu
+  '1721': '1638535', // Lampung
+  '1723': '1923047', // Kep. Bangka Belitung
+  '1730': '1996551', // Kepulauan Riau (Riau Islands)
+  '1719': '1642907', // DKI Jakarta (Jakarta)
+  '1715': '1642672', // Jawa Barat (West Java)
+  '1716': '1642669', // Jawa Tengah (Central Java)
+  '1740': '1621176', // DI Yogyakarta
+  '1725': '1642668', // Jawa Timur (East Java)
+  '1718': '1923045', // Banten
+  '1724': '1650535', // Bali
+  '1742': '1633792', // Nusa Tenggara Barat (West Nusa Tenggara)
+  '1727': '1633791', // Nusa Tenggara Timur (East Nusa Tenggara)
+  '1720': '1641900', // Kalimantan Barat (West Kalimantan)
+  '1733': '1641898', // Kalimantan Tengah (Central Kalimantan)
+  '1726': '1641899', // Kalimantan Selatan (South Kalimantan)
+  '1714': '1641897', // Kalimantan Timur (East Kalimantan)
+  '1737': '1626229', // Sulawesi Utara (North Sulawesi)
+  '1744': '1626231', // Sulawesi Tengah (Central Sulawesi)
+  '1728': '1626232', // Sulawesi Selatan (South Sulawesi)
+  '1743': '1626230', // Sulawesi Tenggara (Southeast Sulawesi)
+  '1731': '1923046', // Gorontalo
+  '1729': '1996550', // Sulawesi Barat (West Sulawesi)
+  '1741': '1636627', // Maluku
+  '1738': '1958070', // Maluku Utara (North Maluku)
+  '1734': '1996549', // Papua Barat (West Papua)
+  '1745': '1643012' // Papua
 }
 
 export const INDONESIA_PROVINCES: ProvinceSummary[] = Object.entries(PROVINCE_REGION_CODES).map(
@@ -90,25 +127,25 @@ export const INDONESIA_PROVINCES: ProvinceSummary[] = Object.entries(PROVINCE_RE
   }
 )
 
-const ASN_METADATA: Array<{ code: string; name: string; ispId: string }> = [
-  { code: '7713', name: 'TELKOMNET-AS-AP (Telkom / IndiHome)', ispId: 'telkom' },
-  { code: '17974', name: 'TELKOMNET-AS2-AP (Telkom)', ispId: 'telkom' },
-  { code: '23693', name: 'TELKOMSEL-ASN-ID (Telkomsel)', ispId: 'telkomsel' },
-  { code: '4761', name: 'INDOSAT-INP-AP (Indosat / IOH)', ispId: 'indosat' },
-  { code: '24203', name: 'NAPXLNET-AS-ID (XL Axiata)', ispId: 'xl' },
-  { code: '139994', name: 'XLNET-FTTH-ID (XL Satu Fiber)', ispId: 'xl' },
-  { code: '133798', name: 'SMARTFREN-AS-ID (Smartfren)', ispId: 'smartfren' },
-  { code: '17451', name: 'BIZNET-AS-AP (Biznet Networks)', ispId: 'biznet' },
-  { code: '38482', name: 'BIZNET2-AS-ID (Biznet)', ispId: 'biznet' },
-  { code: '63859', name: 'MYREPUBLIC-AS-ID (MyRepublic)', ispId: 'myrepublic' },
-  { code: '9905', name: 'LINKNET-ID-AP (Link Net / First Media)', ispId: 'linknet' },
-  { code: '9341', name: 'ICONPLN-ID-AP-ISP (ICONNET)', ispId: 'iconnet' },
-  { code: '135478', name: 'ASN-CBNBroadband (CBN)', ispId: 'cbn' },
-  { code: '4795', name: 'INDONET-AS-AP (Indonet)', ispId: 'indonet' },
-  { code: '17670', name: 'MNCKABELMEDIACOM-ID (MNC Play)', ispId: 'mncplay' },
-  { code: '23947', name: 'MORATELINDONAP-AS-ID (Moratelindo / Oxygen.id)', ispId: 'moratel' },
-  { code: '4800', name: 'LINTASARTA-AS-AP (Lintasarta)', ispId: 'lintasarta' },
-  { code: '38758', name: 'HYPERNET-AS-ID (Hypernet)', ispId: 'hypernet' }
+const ASN_METADATA: Array<{ code: string; name: string }> = [
+  { code: '7713', name: 'TELKOMNET-AS-AP (Telkom / IndiHome)' },
+  { code: '17974', name: 'TELKOMNET-AS2-AP (Telkom)' },
+  { code: '23693', name: 'TELKOMSEL-ASN-ID (Telkomsel)' },
+  { code: '4761', name: 'INDOSAT-INP-AP (Indosat / IOH)' },
+  { code: '24203', name: 'NAPXLNET-AS-ID (XL Axiata)' },
+  { code: '139994', name: 'XLNET-FTTH-ID (XL Satu Fiber)' },
+  { code: '133798', name: 'SMARTFREN-AS-ID (Smartfren)' },
+  { code: '17451', name: 'BIZNET-AS-AP (Biznet Networks)' },
+  { code: '38482', name: 'BIZNET2-AS-ID (Biznet)' },
+  { code: '63859', name: 'MYREPUBLIC-AS-ID (MyRepublic)' },
+  { code: '9905', name: 'LINKNET-ID-AP (Link Net / First Media)' },
+  { code: '9341', name: 'ICONPLN-ID-AP-ISP (ICONNET)' },
+  { code: '135478', name: 'ASN-CBNBroadband (CBN)' },
+  { code: '4795', name: 'INDONET-AS-AP (Indonet)' },
+  { code: '17670', name: 'MNCKABELMEDIACOM-ID (MNC Play)' },
+  { code: '23947', name: 'MORATELINDONAP-AS-ID (Moratelindo / Oxygen.id)' },
+  { code: '4800', name: 'LINTASARTA-AS-AP (Lintasarta)' },
+  { code: '38758', name: 'HYPERNET-AS-ID (Hypernet)' }
 ]
 
 export const INDONESIA_ASNS: AsnSummary[] = ASN_METADATA.map(item => ({
@@ -127,31 +164,3 @@ export const INDONESIA_ASNS: AsnSummary[] = ASN_METADATA.map(item => ({
   bgpEvents: null,
   ddosLevel: '—'
 }))
-
-export const INDONESIA_ISPS: IspGroup[] = [
-  {
-    id: 'telkom',
-    name: 'Telkom Indonesia (IndiHome)',
-    shortName: 'Telkom',
-    asns: ['7713', '17974']
-  },
-  { id: 'telkomsel', name: 'Telkomsel', shortName: 'Telkomsel', asns: ['23693'] },
-  { id: 'indosat', name: 'Indosat Ooredoo Hutchison (IOH)', shortName: 'Indosat', asns: ['4761'] },
-  { id: 'xl', name: 'XL Axiata / XL Satu', shortName: 'XL Axiata', asns: ['24203', '139994'] },
-  { id: 'smartfren', name: 'Smartfren', shortName: 'Smartfren', asns: ['133798'] },
-  { id: 'biznet', name: 'Biznet Networks', shortName: 'Biznet', asns: ['17451', '38482'] },
-  { id: 'myrepublic', name: 'MyRepublic Indonesia', shortName: 'MyRepublic', asns: ['63859'] },
-  { id: 'linknet', name: 'Link Net / First Media', shortName: 'Link Net', asns: ['9905'] },
-  { id: 'iconnet', name: 'ICONNET (PLN Icon Plus)', shortName: 'ICONNET', asns: ['9341'] },
-  { id: 'cbn', name: 'CBN Broadband', shortName: 'CBN', asns: ['135478'] },
-  { id: 'indonet', name: 'Indonet', shortName: 'Indonet', asns: ['4795'] },
-  { id: 'mncplay', name: 'MNC Play', shortName: 'MNC Play', asns: ['17670'] },
-  {
-    id: 'moratel',
-    name: 'Moratelindo / Oxygen.id',
-    shortName: 'Moratelindo',
-    asns: ['23947']
-  },
-  { id: 'lintasarta', name: 'Lintasarta', shortName: 'Lintasarta', asns: ['4800'] },
-  { id: 'hypernet', name: 'Hypernet', shortName: 'Hypernet', asns: ['38758'] }
-]

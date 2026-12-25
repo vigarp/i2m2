@@ -24,8 +24,6 @@ describe('validators', () => {
   it('prevents path traversal and invalid entity codes', () => {
     expect(parseEntityId('province', '1719')).toBe('1719')
     expect(parseEntityId('province', '../etc/passwd')).toBe('1719')
-    expect(parseEntityId('isp', 'telkom')).toBe('telkom')
-    expect(parseEntityId('isp', '../../secret')).toBe('telkom')
     expect(parseEntityId('asn', '7713')).toBe('7713')
     expect(parseEntityId('asn', '7713;rm -rf')).toBe('7713')
     expect(parseEntityId('national', 'anything')).toBe('ID')

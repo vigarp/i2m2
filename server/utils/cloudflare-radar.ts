@@ -1,8 +1,13 @@
 import type {
   BgpSecurityEventItem,
+  RadarAnnouncedPrefix,
+  RadarAsnRelationship,
+  RadarBgpUpdatesSeries,
   RadarDdosTimeseries,
   RadarHttpInsights,
   RadarOutageAnnotationItem,
+  RadarRoutingData,
+  RadarRoutingStats,
   RadarTrafficSeries,
   TimeRange
 } from '../../shared/types/health'
@@ -12,6 +17,9 @@ interface RadarSpeedSummary {
   downloadMbps?: number
   uploadMbps?: number
   jitterMs?: number
+  jitterLoadedMs?: number
+  latencyIdleMs?: number
+  latencyLoadedMs?: number
 }
 
 const RADAR_TTL_MS = 5 * 60 * 1000
@@ -113,6 +121,9 @@ export async function fetchCloudflareRadarSummary(params: {
           bandwidthDownload?: string
           bandwidthUpload?: string
           jitterIdle?: string
+          jitterLoaded?: string
+          latencyIdle?: string
+          latencyLoaded?: string
         }
       }
     }
@@ -127,7 +138,10 @@ export async function fetchCloudflareRadarSummary(params: {
         ? Number(Number(s.bandwidthDownload).toFixed(1))
         : undefined,
       uploadMbps: s.bandwidthUpload ? Number(Number(s.bandwidthUpload).toFixed(1)) : undefined,
-      jitterMs: s.jitterIdle ? Number(Number(s.jitterIdle).toFixed(1)) : undefined
+      jitterMs: s.jitterIdle ? Number(Number(s.jitterIdle).toFixed(1)) : undefined,
+      jitterLoadedMs: s.jitterLoaded ? Number(Number(s.jitterLoaded).toFixed(1)) : undefined,
+      latencyIdleMs: s.latencyIdle ? Number(Number(s.latencyIdle).toFixed(1)) : undefined,
+      latencyLoadedMs: s.latencyLoaded ? Number(Number(s.latencyLoaded).toFixed(1)) : undefined
     }
 
     const result = { live: true, fetchedAt: new Date().toISOString(), summary }
@@ -138,11 +152,54 @@ export async function fetchCloudflareRadarSummary(params: {
   }
 }
 
+interface RadarPairPayload {
+  success?: boolean
+  result?: {
+    current?: {
+      timestamps?: string[]
+      values?: string[]
+    }
+    baseline?: {
+      timestamps?: string[]
+      values?: string[]
+    }
+  }
+}
+
+function buildRelativeDeltaMap(payload: RadarPairPayload): {
+  timestamps: string[]
+  deltaByTs: Map<string, number | null>
+} {
+  const timestamps = payload.result?.current?.timestamps ?? []
+  const curVals = payload.result?.current?.values ?? []
+  const baseVals = payload.result?.baseline?.values ?? []
+  const deltaByTs = new Map<string, number | null>()
+
+  if (!payload.success || timestamps.length === 0) {
+    return { timestamps: [], deltaByTs }
+  }
+
+  for (let i = 0; i < timestamps.length; i += 1) {
+    const ts = timestamps[i]
+    if (!ts) continue
+    const cur = Number(curVals[i])
+    const base = Number(baseVals[i])
+    if (Number.isFinite(cur) && Number.isFinite(base) && base > 0) {
+      deltaByTs.set(ts, Number((((cur - base) / base) * 100).toFixed(1)))
+    } else {
+      deltaByTs.set(ts, null)
+    }
+  }
+
+  return { timestamps, deltaByTs }
+}
+
 export async function fetchCloudflareRadarHttpTimeseries(params: {
   baseUrl: string
   token: string
   range: TimeRange
   asn?: string
+  geoId?: string
 }): Promise<{
   live: boolean
   fetchedAt?: string
@@ -153,7 +210,8 @@ export async function fetchCloudflareRadarHttpTimeseries(params: {
     return { live: false }
   }
 
-  const cacheKey = `cf-radar:http:${params.asn ?? 'ID'}:${params.range}`
+  const scopeKey = params.geoId ? `geo:${params.geoId}` : (params.asn ?? 'ID')
+  const cacheKey = `cf-radar:volume:${scopeKey}:${params.range}`
   const cached = getCachedValue<{
     live: boolean
     fetchedAt?: string
@@ -163,72 +221,85 @@ export async function fetchCloudflareRadarHttpTimeseries(params: {
   if (cached) return cached
 
   const radarRange = rangeToRadarParam(params.range)
-  const url = new URL(`${params.baseUrl}/http/timeseries`)
-  url.searchParams.append('name', 'current')
-  url.searchParams.append('name', 'baseline')
-  url.searchParams.append('location', 'ID')
-  url.searchParams.append('location', 'ID')
-  url.searchParams.append('dateRange', radarRange)
-  url.searchParams.append('dateRange', `${radarRange}control`)
-  url.searchParams.set('aggInterval', '1h')
-  if (params.asn) {
-    url.searchParams.append('asn', params.asn)
-    url.searchParams.append('asn', params.asn)
+  const headers = {
+    Authorization: `Bearer ${params.token}`,
+    Accept: 'application/json'
+  }
+
+  const buildPairUrl = (path: string, product?: 'ALL' | 'HTTP') => {
+    const url = new URL(`${params.baseUrl}${path}`)
+    url.searchParams.append('name', 'current')
+    url.searchParams.append('name', 'baseline')
+    if (params.geoId) {
+      url.searchParams.append('geoId', params.geoId)
+      url.searchParams.append('geoId', params.geoId)
+    } else {
+      url.searchParams.append('location', 'ID')
+      url.searchParams.append('location', 'ID')
+    }
+    url.searchParams.append('dateRange', radarRange)
+    url.searchParams.append('dateRange', `${radarRange}control`)
+    url.searchParams.set('aggInterval', '1h')
+    if (product) {
+      url.searchParams.append('product', product)
+      url.searchParams.append('product', product)
+    }
+    if (params.asn && !params.geoId) {
+      url.searchParams.append('asn', params.asn)
+      url.searchParams.append('asn', params.asn)
+    }
+    return url.toString()
   }
 
   try {
-    const response = await fetch(url.toString(), {
-      headers: {
-        Authorization: `Bearer ${params.token}`,
-        Accept: 'application/json'
-      },
-      signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
-    })
+    const [reqRes, totalBytesRes, httpBytesRes] = await Promise.all([
+      fetch(buildPairUrl('/http/timeseries'), {
+        headers,
+        signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
+      }),
+      fetch(buildPairUrl('/netflows/timeseries', 'ALL'), {
+        headers,
+        signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
+      }),
+      fetch(buildPairUrl('/netflows/timeseries', 'HTTP'), {
+        headers,
+        signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
+      })
+    ])
 
-    if (!response.ok) return { live: false }
+    const reqData = reqRes.ok
+      ? buildRelativeDeltaMap((await reqRes.json()) as RadarPairPayload)
+      : { timestamps: [], deltaByTs: new Map<string, number | null>() }
+    const totalData = totalBytesRes.ok
+      ? buildRelativeDeltaMap((await totalBytesRes.json()) as RadarPairPayload)
+      : { timestamps: [], deltaByTs: new Map<string, number | null>() }
+    const httpBytesData = httpBytesRes.ok
+      ? buildRelativeDeltaMap((await httpBytesRes.json()) as RadarPairPayload)
+      : { timestamps: [], deltaByTs: new Map<string, number | null>() }
 
-    const payload = (await response.json()) as {
-      success?: boolean
-      result?: {
-        current?: {
-          timestamps?: string[]
-          values?: string[]
-        }
-        baseline?: {
-          timestamps?: string[]
-          values?: string[]
-        }
-      }
-    }
+    const anchorTimestamps =
+      reqData.timestamps.length > 0
+        ? reqData.timestamps
+        : httpBytesData.timestamps.length > 0
+          ? httpBytesData.timestamps
+          : totalData.timestamps
 
-    const timestamps = payload.result?.current?.timestamps ?? []
-    const rawValues = payload.result?.current?.values ?? []
-    const rawBaseline = payload.result?.baseline?.values ?? []
-    if (!payload.success || timestamps.length === 0 || rawValues.length === 0) {
+    if (anchorTimestamps.length === 0) {
       return { live: false }
     }
 
-    const labels = timestamps.map((iso, idx) => formatWibLabel(iso, idx))
+    const labels = anchorTimestamps.map((iso, idx) => formatWibLabel(iso, idx))
+    const totalBytesDelta = anchorTimestamps.map(ts => totalData.deltaByTs.get(ts) ?? null)
+    const httpBytesDelta = anchorTimestamps.map(ts => httpBytesData.deltaByTs.get(ts) ?? null)
+    const httpRequestsDelta = anchorTimestamps.map(ts => reqData.deltaByTs.get(ts) ?? null)
 
-    const actual = rawValues.map(v => {
-      const num = Number(v)
-      return Number.isFinite(num) ? Number((num * 100).toFixed(1)) : null
-    })
-
-    const baseline = actual.map((_, idx) => {
-      const raw = rawBaseline[idx]
-      const num = raw !== undefined ? Number(raw) : Number.NaN
-      return Number.isFinite(num) ? Number((num * 100).toFixed(1)) : null
-    })
-
-    const lastIdx = actual.length - 1
-    const latest = actual[lastIdx]
-    const latestBase = baseline[lastIdx]
     let httpDelta: string | undefined
-    if (typeof latest === 'number' && typeof latestBase === 'number' && latestBase > 0) {
-      const diffPct = ((latest - latestBase) / latestBase) * 100
-      const sign = diffPct >= 0 ? '+' : ''
-      httpDelta = `${sign}${diffPct.toFixed(1)}%`
+    for (let i = httpRequestsDelta.length - 1; i >= 0; i -= 1) {
+      const val = httpRequestsDelta[i]
+      if (typeof val === 'number') {
+        httpDelta = `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`
+        break
+      }
     }
 
     const result = {
@@ -236,9 +307,9 @@ export async function fetchCloudflareRadarHttpTimeseries(params: {
       fetchedAt: new Date().toISOString(),
       series: {
         labels,
-        baseline,
-        actual,
-        anomalyStartIndex: -1
+        totalBytesDelta,
+        httpBytesDelta,
+        httpRequestsDelta
       },
       httpDelta
     }
@@ -292,16 +363,22 @@ export async function fetchCloudflareRadarSecurity(params: {
   l7Url.searchParams.set('limit', '50')
 
   try {
-    const [leakRes, hijackRes, l7Res] = await Promise.all([
+    const requests: Promise<Response>[] = [
       fetch(leakUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) }),
-      fetch(hijackUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) }),
-      fetch(l7Url.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
-    ])
+      fetch(hijackUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
+    ]
+    if (!params.asn) {
+      requests.push(
+        fetch(l7Url.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
+      )
+    }
+
+    const [leakRes, hijackRes, l7Res] = await Promise.all(requests)
 
     let bgpEvents = 0
     let gotAny = false
 
-    if (leakRes.ok) {
+    if (leakRes?.ok) {
       const json = (await leakRes.json()) as {
         success?: boolean
         result?: { events?: unknown[] }
@@ -312,7 +389,7 @@ export async function fetchCloudflareRadarSecurity(params: {
       }
     }
 
-    if (hijackRes.ok) {
+    if (hijackRes?.ok) {
       const json = (await hijackRes.json()) as {
         success?: boolean
         result?: { events?: unknown[] }
@@ -324,7 +401,7 @@ export async function fetchCloudflareRadarSecurity(params: {
     }
 
     let ddosLevel = '—'
-    if (l7Res.ok) {
+    if (l7Res?.ok) {
       const json = (await l7Res.json()) as {
         success?: boolean
         result?: {
@@ -359,10 +436,12 @@ export async function fetchCloudflareRadarHttpInsights(params: {
   baseUrl: string
   token: string
   asn?: string
+  geoId?: string
 }): Promise<{ live: boolean; insights?: RadarHttpInsights }> {
   if (!params.token) return { live: false }
 
-  const cacheKey = `cf-radar:insights:${params.asn ?? 'ID'}`
+  const scopeKey = params.geoId ? `geo:${params.geoId}` : (params.asn ?? 'ID')
+  const cacheKey = `cf-radar:insights:${scopeKey}`
   const cached = getCachedValue<{ live: boolean; insights?: RadarHttpInsights }>(cacheKey)
   if (cached) return cached
 
@@ -373,27 +452,37 @@ export async function fetchCloudflareRadarHttpInsights(params: {
 
   const buildUrl = (path: string) => {
     const url = new URL(`${params.baseUrl}${path}`)
-    url.searchParams.set('location', 'ID')
+    if (params.geoId) {
+      url.searchParams.set('geoId', params.geoId)
+    } else {
+      url.searchParams.set('location', 'ID')
+    }
     url.searchParams.set('dateRange', '7d')
-    if (params.asn) url.searchParams.set('asn', params.asn)
+    if (params.asn && !params.geoId) url.searchParams.set('asn', params.asn)
     return url.toString()
   }
 
   try {
-    const [deviceRes, ipRes, verRes] = await Promise.all([
+    const requests: Promise<Response>[] = [
       fetch(buildUrl('/http/summary/device_type'), {
         headers,
         signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
-      }),
-      fetch(buildUrl('/http/summary/ip_version'), {
-        headers,
-        signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
-      }),
-      fetch(buildUrl('/http/summary/http_version'), {
-        headers,
-        signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
       })
-    ])
+    ]
+    if (!params.geoId) {
+      requests.push(
+        fetch(buildUrl('/http/summary/ip_version'), {
+          headers,
+          signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
+        }),
+        fetch(buildUrl('/http/summary/http_version'), {
+          headers,
+          signal: AbortSignal.timeout(RADAR_TIMEOUT_MS)
+        })
+      )
+    }
+
+    const [deviceRes, ipRes, verRes] = await Promise.all(requests)
 
     const insights: RadarHttpInsights = {
       mobilePct: null,
@@ -406,7 +495,7 @@ export async function fetchCloudflareRadarHttpInsights(params: {
     }
     let gotAny = false
 
-    if (deviceRes.ok) {
+    if (deviceRes?.ok) {
       const json = (await deviceRes.json()) as {
         success?: boolean
         result?: { summary_0?: { mobile?: string; desktop?: string } }
@@ -419,7 +508,7 @@ export async function fetchCloudflareRadarHttpInsights(params: {
       }
     }
 
-    if (ipRes.ok) {
+    if (ipRes?.ok) {
       const json = (await ipRes.json()) as {
         success?: boolean
         result?: { summary_0?: { IPv4?: string; IPv6?: string } }
@@ -432,7 +521,7 @@ export async function fetchCloudflareRadarHttpInsights(params: {
       }
     }
 
-    if (verRes.ok) {
+    if (verRes?.ok) {
       const json = (await verRes.json()) as {
         success?: boolean
         result?: {
@@ -495,9 +584,13 @@ export async function fetchCloudflareRadarDdosTimeseries(params: {
 
   try {
     const [l3Res, l7Res, protoRes] = await Promise.all([
-      fetch(l3Url.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) }),
+      params.asn
+        ? Promise.resolve(null)
+        : fetch(l3Url.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) }),
       fetch(l7Url.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) }),
-      fetch(protoUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
+      params.asn
+        ? Promise.resolve(null)
+        : fetch(protoUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
     ])
 
     type TsPayload = {
@@ -510,7 +603,7 @@ export async function fetchCloudflareRadarDdosTimeseries(params: {
     let l7Values: Array<number | null> = []
     const protocols: Array<{ name: string; pct: number }> = []
 
-    if (l3Res.ok) {
+    if (l3Res?.ok) {
       const json = (await l3Res.json()) as TsPayload
       const s = json.result?.serie_0
       if (json.success && s?.timestamps?.length && s.values?.length) {
@@ -522,7 +615,7 @@ export async function fetchCloudflareRadarDdosTimeseries(params: {
       }
     }
 
-    if (l7Res.ok) {
+    if (l7Res?.ok) {
       const json = (await l7Res.json()) as TsPayload
       const s = json.result?.serie_0
       if (json.success && s?.timestamps?.length && s.values?.length) {
@@ -534,7 +627,7 @@ export async function fetchCloudflareRadarDdosTimeseries(params: {
       }
     }
 
-    if (protoRes.ok) {
+    if (protoRes?.ok) {
       const json = (await protoRes.json()) as {
         success?: boolean
         result?: { summary_0?: Record<string, string> }
@@ -573,10 +666,11 @@ export async function fetchCloudflareRadarDdosTimeseries(params: {
 export async function fetchCloudflareRadarBgpEvents(params: {
   baseUrl: string
   token: string
+  asn?: string
 }): Promise<{ live: boolean; events: BgpSecurityEventItem[] }> {
   if (!params.token) return { live: false, events: [] }
 
-  const cacheKey = 'cf-radar:bgp-events:ID:7d'
+  const cacheKey = `cf-radar:bgp-events:${params.asn ?? 'ID'}:7d`
   const cached = getCachedValue<{ live: boolean; events: BgpSecurityEventItem[] }>(cacheKey)
   if (cached) return cached
 
@@ -587,12 +681,14 @@ export async function fetchCloudflareRadarBgpEvents(params: {
 
   const leakUrl = new URL(`${params.baseUrl}/bgp/leaks/events`)
   leakUrl.searchParams.set('dateRange', '7d')
-  leakUrl.searchParams.set('involvedCountry', 'ID')
+  if (params.asn) leakUrl.searchParams.set('involvedAsn', params.asn)
+  else leakUrl.searchParams.set('involvedCountry', 'ID')
   leakUrl.searchParams.set('per_page', '20')
 
   const hijackUrl = new URL(`${params.baseUrl}/bgp/hijacks/events`)
   hijackUrl.searchParams.set('dateRange', '7d')
-  hijackUrl.searchParams.set('involvedCountry', 'ID')
+  if (params.asn) hijackUrl.searchParams.set('involvedAsn', params.asn)
+  else hijackUrl.searchParams.set('involvedCountry', 'ID')
   hijackUrl.searchParams.set('per_page', '20')
 
   try {
@@ -838,5 +934,232 @@ export async function fetchCloudflareRadarOutagesAndAnomalies(params: {
     return result
   } catch {
     return { live: false, items: [] }
+  }
+}
+
+export async function fetchCloudflareRadarRouting(params: {
+  baseUrl: string
+  token: string
+  range: TimeRange
+  asn?: string
+}): Promise<{ live: boolean; routing?: RadarRoutingData }> {
+  if (!params.token) return { live: false }
+
+  const cacheKey = `cf-radar:routing:${params.asn ?? 'ID'}:${params.range}`
+  const cached = getCachedValue<{ live: boolean; routing?: RadarRoutingData }>(cacheKey)
+  if (cached) return cached
+
+  const headers = {
+    Authorization: `Bearer ${params.token}`,
+    Accept: 'application/json'
+  }
+
+  const statsUrl = new URL(`${params.baseUrl}/bgp/routes/stats`)
+  if (params.asn) statsUrl.searchParams.set('asn', params.asn)
+  else statsUrl.searchParams.set('location', 'ID')
+
+  const tsUrl = new URL(`${params.baseUrl}/bgp/timeseries`)
+  if (params.asn) tsUrl.searchParams.set('asn', params.asn)
+  tsUrl.searchParams.set('dateRange', rangeToRadarParam(params.range))
+  tsUrl.searchParams.set('aggInterval', '1h')
+
+  const pfxUrl = new URL(`${params.baseUrl}/bgp/routes/pfx2as`)
+  if (params.asn) pfxUrl.searchParams.set('origin', params.asn)
+
+  const relUrl = params.asn
+    ? `${params.baseUrl}/entities/asns/${encodeURIComponent(params.asn)}/rel`
+    : ''
+
+  try {
+    const [statsRes, tsRes, eventsRes, pfxRes, relRes] = await Promise.all([
+      fetch(statsUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) }),
+      params.asn
+        ? fetch(tsUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
+        : Promise.resolve(null),
+      fetchCloudflareRadarBgpEvents({
+        baseUrl: params.baseUrl,
+        token: params.token,
+        asn: params.asn
+      }),
+      params.asn
+        ? fetch(pfxUrl.toString(), { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
+        : Promise.resolve(null),
+      params.asn
+        ? fetch(relUrl, { headers, signal: AbortSignal.timeout(RADAR_TIMEOUT_MS) })
+        : Promise.resolve(null)
+    ])
+
+    let stats: RadarRoutingStats | undefined
+    let updates: RadarBgpUpdatesSeries | undefined
+    let prefixes: RadarAnnouncedPrefix[] | undefined
+    let totalPrefixCount: number | undefined
+    let relationships: RadarAsnRelationship[] | undefined
+    let gotAny = eventsRes.live
+
+    if (statsRes.ok) {
+      const json = (await statsRes.json()) as {
+        success?: boolean
+        result?: {
+          stats?: {
+            distinct_origins?: number
+            distinct_prefixes?: number
+            distinct_prefixes_ipv4?: number
+            distinct_prefixes_ipv6?: number
+            routes_total?: number
+            routes_valid?: number
+            routes_unknown?: number
+            routes_invalid?: number
+          }
+        }
+      }
+      const s = json.result?.stats
+      if (json.success && s && typeof s.routes_total === 'number' && s.routes_total > 0) {
+        const total = s.routes_total
+        const valid = s.routes_valid ?? 0
+        const unknown = s.routes_unknown ?? 0
+        const invalid = s.routes_invalid ?? 0
+        stats = {
+          distinctOrigins: s.distinct_origins ?? 0,
+          distinctPrefixes: s.distinct_prefixes ?? 0,
+          prefixesIpv4: s.distinct_prefixes_ipv4 ?? 0,
+          prefixesIpv6: s.distinct_prefixes_ipv6 ?? 0,
+          routesTotal: total,
+          routesValid: valid,
+          routesUnknown: unknown,
+          routesInvalid: invalid,
+          validPct: Number(((valid / total) * 100).toFixed(1)),
+          unknownPct: Number(((unknown / total) * 100).toFixed(1)),
+          invalidPct: Number(((invalid / total) * 100).toFixed(1))
+        }
+        gotAny = true
+      }
+    }
+
+    if (tsRes?.ok) {
+      const json = (await tsRes.json()) as {
+        success?: boolean
+        result?: { serie_0?: { timestamps?: string[]; values?: string[] } }
+      }
+      const s = json.result?.serie_0
+      if (json.success && s?.timestamps?.length && s.values?.length) {
+        updates = {
+          labels: s.timestamps.map((iso, idx) => formatWibLabel(iso, idx)),
+          updates: s.values.map(v => {
+            const n = Number(v)
+            return Number.isFinite(n) ? Math.round(n) : null
+          })
+        }
+        gotAny = true
+      }
+    }
+
+    if (pfxRes?.ok) {
+      const json = (await pfxRes.json()) as {
+        success?: boolean
+        result?: {
+          meta?: { total_peers?: number }
+          prefix_origins?: Array<{
+            prefix?: string
+            peer_count?: number
+            rpki_validation?: string
+          }>
+        }
+      }
+      const list = json.result?.prefix_origins
+      const totalPeers = Math.max(1, json.result?.meta?.total_peers ?? 76)
+      if (json.success && Array.isArray(list)) {
+        totalPrefixCount = list.length
+        prefixes = list
+          .filter(p => Boolean(p.prefix))
+          .map(p => {
+            const pct = Math.min(100, Number((((p.peer_count ?? 0) / totalPeers) * 100).toFixed(1)))
+            const rawRpki = p.rpki_validation
+            const rpki: RadarAnnouncedPrefix['rpki'] =
+              rawRpki === 'Valid' || rawRpki === 'Invalid' ? rawRpki : 'Unknown'
+            return {
+              prefix: p.prefix as string,
+              visibilityPct: pct,
+              rpki
+            }
+          })
+          .sort((a, b) => b.visibilityPct - a.visibilityPct)
+          .slice(0, 60)
+        gotAny = true
+      }
+    }
+
+    if (relRes?.ok && params.asn) {
+      const json = (await relRes.json()) as {
+        success?: boolean
+        result?: {
+          rels?: Array<{
+            asn1?: number
+            asn1_name?: string
+            asn1_country?: string
+            asn2?: number
+            asn2_name?: string
+            asn2_country?: string
+            rel?: string
+          }>
+        }
+      }
+      const rels = json.result?.rels
+      if (json.success && Array.isArray(rels)) {
+        const targetNum = Number(params.asn)
+        const dedup = new Map<string, RadarAsnRelationship>()
+        const priority: Record<RadarAsnRelationship['type'], number> = {
+          Upstream: 0,
+          Peer: 1,
+          Downstream: 2
+        }
+        for (const r of rels) {
+          const isFirst = r.asn1 === targetNum
+          const otherAsn = isFirst ? r.asn2 : r.asn1
+          if (typeof otherAsn !== 'number') continue
+          const otherName = (isFirst ? r.asn2_name : r.asn1_name) ?? `AS${otherAsn}`
+          const otherCountry = (isFirst ? r.asn2_country : r.asn1_country) ?? '—'
+
+          let type: RadarAsnRelationship['type'] = 'Peer'
+          if (r.rel === 'provider-customer') {
+            type = isFirst ? 'Downstream' : 'Upstream'
+          } else if (r.rel === 'customer-provider') {
+            type = isFirst ? 'Upstream' : 'Downstream'
+          }
+
+          const key = String(otherAsn)
+          const existing = dedup.get(key)
+          if (!existing || priority[type] < priority[existing.type]) {
+            dedup.set(key, {
+              asn: key,
+              name: otherName,
+              country: otherCountry,
+              type
+            })
+          }
+        }
+        relationships = Array.from(dedup.values()).sort(
+          (a, b) => priority[a.type] - priority[b.type] || Number(a.asn) - Number(b.asn)
+        )
+        gotAny = true
+      }
+    }
+
+    if (!gotAny) return { live: false }
+
+    const result = {
+      live: true,
+      routing: {
+        stats,
+        updates,
+        recentEvents: eventsRes.events.slice(0, 6),
+        prefixes,
+        totalPrefixCount,
+        relationships
+      }
+    }
+    setCachedValue(cacheKey, result, RADAR_TTL_MS)
+    return result
+  } catch {
+    return { live: false }
   }
 }

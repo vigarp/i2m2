@@ -34,10 +34,12 @@ const signalDefs: Array<{
   { id: 'mozilla', label: 'Mozilla (City Count)', color: '#64748b' }
 ]
 
+const visibleSignalDefs = computed(() =>
+  signalDefs.filter(sig => !(sig.nationalOnly && !props.isNational))
+)
+
 const activeSignals = computed(() =>
-  signalDefs.filter(
-    sig => !(sig.nationalOnly && !props.isNational) && selectedSignals.value.includes(sig.id)
-  )
+  visibleSignalDefs.value.filter(sig => selectedSignals.value.includes(sig.id))
 )
 
 function toggleSignal(id: keyof Omit<SignalSeries, 'labels'>, disabled: boolean) {
@@ -249,23 +251,19 @@ watch([() => props.series, () => props.isNational, viewMode, selectedSignals, is
     <div class="p-4">
       <div class="flex flex-wrap gap-1.5 mb-3">
         <button
-          v-for="sig in signalDefs"
+          v-for="sig in visibleSignalDefs"
           :key="sig.id"
           type="button"
-          :disabled="Boolean(sig.nationalOnly && !isNational)"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors"
-          :class="[
-            sig.nationalOnly && !isNational
-              ? 'opacity-45 cursor-not-allowed border-(--border) text-(--muted)'
-              : selectedSignals.includes(sig.id)
-                ? 'border-(--accent) bg-(--accent-soft) text-(--text) font-semibold cursor-pointer'
-                : 'border-(--border) bg-(--surface) text-(--muted) hover:text-(--text) cursor-pointer'
-          ]"
-          @click="toggleSignal(sig.id, Boolean(sig.nationalOnly && !isNational))"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer"
+          :class="
+            selectedSignals.includes(sig.id)
+              ? 'border-(--accent) bg-(--accent-soft) text-(--text) font-semibold'
+              : 'border-(--border) bg-(--surface) text-(--muted) hover:text-(--text)'
+          "
+          @click="toggleSignal(sig.id, false)"
         >
           <span class="size-2 rounded-full" :style="{ backgroundColor: sig.color }" />
           <span>{{ sig.label }}</span>
-          <span v-if="sig.nationalOnly && !isNational" class="text-[10px]">(Nasional)</span>
         </button>
       </div>
 

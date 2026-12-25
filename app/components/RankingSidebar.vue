@@ -47,9 +47,7 @@ const activeDim = computed<SidebarDimension>(() => {
   return 'health'
 })
 
-const isAsnMode = computed(
-  () => props.activeKpi === 'traffic_quality' || props.scope === 'isp' || props.scope === 'asn'
-)
+const isAsnMode = computed(() => props.activeKpi === 'traffic_quality' || props.scope === 'asn')
 
 const headerInfo = computed(() => {
   if (isAsnMode.value) {
@@ -327,7 +325,7 @@ const sortOptions = computed<Array<{ value: SortMode; label: string }>>(() => [
           type="button"
           class="w-full text-left px-3 py-2 rounded-lg border transition-colors flex items-center justify-between gap-2 cursor-pointer"
           :class="
-            (scope === 'asn' && entityId === a.code) || (scope === 'isp' && a.ispId === entityId)
+            scope === 'asn' && entityId === a.code
               ? 'border-(--accent) bg-(--accent-soft)'
               : 'border-(--border) bg-(--surface) hover:border-(--accent)'
           "

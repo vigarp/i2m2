@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { AsnSummary, IspGroup, ProvinceSummary, ScopeMode } from '~~/shared/types/health'
+import type { AsnSummary, ProvinceSummary, ScopeMode } from '~~/shared/types/health'
 import { PROVINCE_REGION_CODES } from '~~/shared/constants/indonesia'
 
 const props = defineProps<{
   scope: ScopeMode
   entityId: string
   provinces: ProvinceSummary[]
-  isps: IspGroup[]
   asns: AsnSummary[]
 }>()
 
@@ -21,7 +20,6 @@ const geoScopes: Array<{ value: ScopeMode; label: string }> = [
 ]
 
 const networkScopes: Array<{ value: ScopeMode; label: string }> = [
-  { value: 'isp', label: 'By ISP' },
   { value: 'asn', label: 'By ASN' }
 ]
 
@@ -164,11 +162,6 @@ const onSelectChange = (event: Event) => {
       <template v-if="scope === 'province'">
         <option v-for="p in sortedProvinces" :key="p.code" :value="p.code">
           {{ p.health !== null ? `${p.name} (${p.health}/100)` : p.name }}
-        </option>
-      </template>
-      <template v-else-if="scope === 'isp'">
-        <option v-for="isp in isps" :key="isp.id" :value="isp.id">
-          {{ isp.name }}
         </option>
       </template>
       <template v-else>

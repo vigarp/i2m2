@@ -161,10 +161,14 @@ const speedColorClass = computed(() => levelToTextClass(getSpeedLevel(props.metr
     >
       <div class="flex items-center justify-between gap-1.5 mb-2">
         <span class="mk-section-title inline-flex items-center gap-1 truncate">
-          Traffic &amp; IQI
+          {{ metrics.scope === 'province' ? 'HTTP Traffic' : 'Traffic & IQI' }}
           <span
             class="inline-flex items-center justify-center size-4 shrink-0 rounded-full bg-(--bg) border border-(--border) text-[10px] font-bold normal-case cursor-help"
-            title="Estimasi kecepatan download & upload (IQI) serta perubahan trafik HTTP dibanding baseline dari Cloudflare Radar."
+            :title="
+              metrics.scope === 'province'
+                ? 'Perubahan volume permintaan HTTP provinsi ini dibanding minggu lalu dari Cloudflare Radar.'
+                : 'Estimasi kecepatan download & upload (IQI) serta perubahan trafik HTTP dibanding baseline dari Cloudflare Radar.'
+            "
           >
             ?
           </span>
@@ -172,18 +176,26 @@ const speedColorClass = computed(() => levelToTextClass(getSpeedLevel(props.metr
         <span
           class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-orange-500/10 text-orange-700 dark:text-orange-300"
         >
-          {{ metrics.scope === 'province' ? 'CF Radar · ID' : 'CF Radar' }}
+          CF Radar
         </span>
       </div>
-      <div class="text-2xl font-bold tracking-tight" :class="speedColorClass">
-        <span class="text-base align-baseline" aria-hidden="true">↓</span>
-        {{ metrics.downloadMbps }}
-        <span class="text-xs font-medium text-(--muted)">Mbps</span>
-      </div>
-      <div class="mt-1.5 text-xs text-(--muted) truncate">
-        ↑ <strong class="text-(--text)">{{ metrics.uploadMbps }}</strong> Mbps • HTTP Δ:
-        <strong class="text-(--text)">{{ metrics.httpDelta }}</strong>
-      </div>
+      <template v-if="metrics.scope === 'province'">
+        <div class="text-2xl font-bold tracking-tight text-(--text)">
+          {{ metrics.httpDelta }}
+        </div>
+        <div class="mt-1.5 text-xs text-(--muted) truncate">vs minggu lalu</div>
+      </template>
+      <template v-else>
+        <div class="text-2xl font-bold tracking-tight" :class="speedColorClass">
+          <span class="text-base align-baseline" aria-hidden="true">↓</span>
+          {{ metrics.downloadMbps }}
+          <span class="text-xs font-medium text-(--muted)">Mbps</span>
+        </div>
+        <div class="mt-1.5 text-xs text-(--muted) truncate">
+          ↑ <strong class="text-(--text)">{{ metrics.uploadMbps }}</strong> Mbps • HTTP Δ:
+          <strong class="text-(--text)">{{ metrics.httpDelta }}</strong>
+        </div>
+      </template>
     </button>
   </div>
 </template>
