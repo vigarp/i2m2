@@ -43,8 +43,12 @@ const scope = ref<ScopeMode>(initialScope)
 const entityId = ref<string>(initialId)
 const activeTab = ref<DashboardTab>(initialTab)
 const activeKpi = ref<KpiKey>(initialKpi)
+function defaultSortModeForKpi(kpi: KpiKey): SortMode {
+  return kpi === 'latency_loss' || kpi === 'traffic_quality' ? 'desc' : 'asc'
+}
+
 const subMetric = ref<MapSubMetric>('latency')
-const sortMode = ref<SortMode>('asc')
+const sortMode = ref<SortMode>(defaultSortModeForKpi(initialKpi))
 
 watch(
   [scope, entityId, activeKpi, activeTab, range],
@@ -145,10 +149,8 @@ function onSelectKpi(kpi: KpiKey) {
   activeKpi.value = kpi
   if (kpi === 'latency_loss') {
     subMetric.value = 'latency'
-    sortMode.value = 'desc'
-  } else {
-    sortMode.value = 'asc'
   }
+  sortMode.value = defaultSortModeForKpi(kpi)
 }
 
 const activeAsnOutageCount = computed(
