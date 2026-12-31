@@ -60,9 +60,9 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   build-and-push:
-    name: Build & Push Docker Image to GHCR
+    name: Build & Push Docker Image to GHCR (ARM64)
     needs: [ci]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
@@ -97,6 +97,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
+          platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -104,7 +105,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
-    name: Deploy to VPS Glasgow
+    name: Deploy to VPS Baku
     needs: [build-and-push]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -114,15 +115,15 @@ jobs:
         if: env.VPS_KEY != ''
         uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
         env:
-          VPS_KEY: ${{ secrets.GLASGOW_SSH_KEY }}
+          VPS_KEY: ${{ secrets.BAKU_SSH_KEY }}
         with:
-          host: ${{ secrets.GLASGOW_HOST }}
-          port: ${{ secrets.GLASGOW_PORT || 22 }}
-          username: ${{ secrets.GLASGOW_USER }}
-          key: ${{ secrets.GLASGOW_SSH_KEY }}
+          host: ${{ secrets.BAKU_HOST }}
+          port: ${{ secrets.BAKU_PORT || 22 }}
+          username: ${{ secrets.BAKU_USER }}
+          key: ${{ secrets.BAKU_SSH_KEY }}
           script: |
             set -e
-            cd /opt/glasgow/stacks/i2m2
+            cd /opt/baku/stacks/i2m2
             docker compose pull
             docker compose up -d --remove-orphans
             docker image prune -f
