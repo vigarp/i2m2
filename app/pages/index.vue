@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type {
   DashboardTab,
+  IxpEcosystemResponse,
   KpiKey,
   MapSubMetric,
   OutagesResponse,
@@ -15,7 +16,7 @@ const router = useRouter()
 
 const VALID_SCOPES: ScopeMode[] = ['national', 'province', 'asn']
 const VALID_RANGES: TimeRange[] = ['24h', '48h', '7d']
-const VALID_TABS: DashboardTab[] = ['overview', 'regional-outages', 'asn-outages']
+const VALID_TABS: DashboardTab[] = ['overview', 'regional-outages', 'asn-outages', 'ixp-peering']
 const VALID_KPIS: KpiKey[] = ['health', 'bgp', 'probing', 'latency_loss', 'traffic_quality']
 
 function pickQuery<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T {
@@ -81,6 +82,14 @@ const { data: overview, pending } = await useFetch<OverviewResponse>('/api/healt
 })
 
 const { data: outages } = await useFetch<OutagesResponse>('/api/outages')
+
+const { data: ixpEcosystem, pending: ixpPending } = useFetch<IxpEcosystemResponse>(
+  '/api/ixp/indonesia',
+  {
+    lazy: true,
+    server: false
+  }
+)
 
 const { data: liveProvincesData } = useFetch<{
   fetchedAt: string
@@ -318,6 +327,26 @@ const cfUpdatedTitle = computed(() => {
           {{ activeAsnOutageCount }}
         </span>
       </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === 'ixp-peering'"
+        class="px-3.5 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer"
+        :class="
+          activeTab === 'ixp-peering'
+            ? 'border-(--accent) text-(--accent) font-semibold'
+            : 'border-transparent text-(--muted) hover:text-(--text)'
+        "
+        @click="activeTab = 'ixp-peering'"
+      >
+        IXP &amp; Peering
+        <span
+          v-if="ixpEcosystem?.summary.totalIxps"
+          class="mk-badge mk-badge-ok py-0! px-1.5! text-[10px]!"
+        >
+          {{ ixpEcosystem.summary.totalIxps }}
+        </span>
+      </button>
     </div>
 
     <!-- Top Loading Progress Bar -->
@@ -478,9 +507,9 @@ const cfUpdatedTitle = computed(() => {
           </div>
         </section>
 
-        <!-- Section 3: Routing (BGP & RPKI) — National & ASN only -->
+        <!-- Section 3: Routing (BGP, RPKI & IXP Peering) — National & ASN only -->
         <section
-          v-if="scope !== 'province' && overview.radarRouting"
+          v-if="scope !== 'province' && (overview.radarRouting || overview.asnPeering)"
           class="rounded-2xl border border-(--border)/60 bg-(--surface)/35 p-3.5 sm:p-4 flex flex-col gap-4"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -492,6 +521,7 @@ const cfUpdatedTitle = computed(() => {
               :entity-name="overview.metrics.shortName"
               :scope="scope"
               :routing="overview.radarRouting"
+              :peering="overview.asnPeering"
               :is-live="overview.dataSource.cfRadarLive"
               @select-asn="selectAsn"
             />
@@ -521,6 +551,14 @@ const cfUpdatedTitle = computed(() => {
       :bgp-events="outages.bgpEvents"
       :radar-outages="outages.radarOutages"
       @select-province="selectProvince"
+      @select-asn="selectAsn"
+    />
+
+    <!-- TAB 4: IXP & PEERING ECOSYSTEM -->
+    <IxpEcosystemCard
+      v-else-if="activeTab === 'ixp-peering'"
+      :data="ixpEcosystem ?? null"
+      :pending="ixpPending"
       @select-asn="selectAsn"
     />
   </div>

@@ -13,10 +13,13 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    // Server-only secret (never exposed to browser)
+    // Server-only secrets (never exposed to browser)
     cfRadarToken: process.env.CF_RADAR_TOKEN || '',
+    peeringdbApiKey: process.env.PEERINGDB_API_KEY || '',
     iodaApiBase: 'https://api.ioda.inetintel.cc.gatech.edu/v2',
     cfRadarApiBase: 'https://api.cloudflare.com/client/v4/radar',
+    peeringdbApiBase: 'https://www.peeringdb.com/api',
+    iixIxfUrl: 'https://squad.iix.net.id/api/v4/member-export/ixf/',
     public: {
       appName: 'i2m2'
     }

@@ -5,7 +5,7 @@ export type KpiKey = 'health' | 'bgp' | 'probing' | 'latency_loss' | 'traffic_qu
 export type MapSubMetric = 'latency' | 'loss'
 export type SortMode = 'asc' | 'desc' | 'name'
 export type ChartViewMode = 'stacked' | 'overlay'
-export type DashboardTab = 'overview' | 'regional-outages' | 'asn-outages'
+export type DashboardTab = 'overview' | 'regional-outages' | 'asn-outages' | 'ixp-peering'
 
 export interface ProvinceSummary {
   code: string
@@ -173,6 +173,83 @@ export interface OverviewMetrics {
   outageNote?: string
 }
 
+export interface AsnIxpConnection {
+  ixId: number
+  ixName: string
+  city?: string
+  country?: string
+  isDomestic: boolean
+  speedMbps: number
+  portCount: number
+  hasIpv4: boolean
+  hasIpv6: boolean
+  isRsPeer: boolean
+  source: 'PeeringDB' | 'IIX IX-F' | 'PeeringDB + IIX IX-F'
+}
+
+export interface AsnPeeringProfile {
+  asn: string
+  name: string
+  networkType?: string
+  peeringPolicy?: string
+  trafficLevel?: string
+  website?: string
+  totalSpeedMbps: number
+  domesticIxpCount: number
+  internationalIxpCount: number
+  ixps: AsnIxpConnection[]
+  sources: {
+    peeringdbLive: boolean
+    iixIxfLive: boolean
+  }
+}
+
+export interface IndonesiaIxpSummary {
+  id: number
+  name: string
+  longName?: string
+  city: string
+  memberCount: number
+  facilityCount: number
+  hasIpv6: boolean
+  website?: string
+  source: 'PeeringDB' | 'IIX IX-F' | 'PeeringDB + IIX IX-F'
+  iixLiveMemberCount?: number
+  iixTotalCapacityGbps?: number
+}
+
+export interface IspIxpPresenceItem {
+  code: string
+  name: string
+  peeringPolicy?: string
+  totalDomesticSpeedMbps: number
+  iixSpeedMbps: number
+  openIxpSpeedMbps: number
+  otherDomesticIxps: string[]
+  internationalIxpCount: number
+  hasIpv6Peering: boolean
+}
+
+export interface IxpEcosystemResponse {
+  generatedAt: string
+  dataSource: {
+    peeringdbLive: boolean
+    iixIxfLive: boolean
+    peeringdbFetchedAt?: string
+    iixIxfFetchedAt?: string
+  }
+  summary: {
+    totalIxps: number
+    totalCities: number
+    iixMemberCount: number | null
+    openIxpMemberCount: number | null
+    ispAtIixCount: number
+    ispAtOpenIxpCount: number
+  }
+  ixps: IndonesiaIxpSummary[]
+  ispMatrix: IspIxpPresenceItem[]
+}
+
 export interface OverviewResponse {
   generatedAt: string
   range: TimeRange
@@ -191,6 +268,7 @@ export interface OverviewResponse {
   radarInsights?: RadarHttpInsights
   radarDdos?: RadarDdosTimeseries
   radarRouting?: RadarRoutingData
+  asnPeering?: AsnPeeringProfile
 }
 
 export interface RegionalOutageItem {

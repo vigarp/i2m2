@@ -15,6 +15,7 @@ import {
 import { getCachedValue } from '../../utils/cache'
 import { classifyHealthStatus, computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
+import { fetchAsnPeeringProfile } from '../../utils/ixp-peering'
 import { buildBaselineMetrics, createEmptySeries } from '../../utils/metrics-builder'
 import { parseEntityId, parseScope, parseTimeRange, rangeToSeconds } from '../../utils/validators'
 import { ASNS_CACHE_KEY, type AsnsHealthResponse } from './asns.get'
@@ -42,7 +43,8 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     radarSecurity,
     radarInsights,
     radarDdos,
-    radarRouting
+    radarRouting,
+    asnPeering
   ] = await Promise.all([
     fetchIodaSignals({
       baseUrl: config.iodaApiBase,
@@ -86,7 +88,15 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
           token: config.cfRadarToken,
           range,
           asn: radarAsn
+        }),
+    scope === 'asn'
+      ? fetchAsnPeeringProfile({
+          peeringdbApiBase: config.peeringdbApiBase,
+          peeringdbApiKey: config.peeringdbApiKey,
+          iixIxfUrl: config.iixIxfUrl,
+          asn: entityId
         })
+      : Promise.resolve(undefined)
   ])
 
   let cfRadarLive = radarSummary.live
@@ -224,6 +234,7 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     radarTraffic: radarHttp.series ?? emptySeries.radarTraffic,
     radarInsights: radarInsights.insights,
     radarDdos: radarDdos.ddos,
-    radarRouting: radarRouting.routing
+    radarRouting: radarRouting.routing,
+    asnPeering
   }
 })
