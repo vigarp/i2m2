@@ -1,0 +1,9 @@
+.nuxt
+.output
+.sonarlint
+.vscode
+dist
+node_modules
+coverage
+public/geo/*.geojson
+package-lock.json

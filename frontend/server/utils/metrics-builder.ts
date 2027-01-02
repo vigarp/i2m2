@@ -1,0 +1,115 @@
+import type {
+  OverviewMetrics,
+  ProbingDetailsSeries,
+  RadarTrafficSeries,
+  ScopeMode,
+  SignalSeries
+} from '../../shared/types/health'
+import { INDONESIA_ASNS, INDONESIA_PROVINCES } from '../../shared/constants/indonesia'
+
+function buildNationalMetrics(): OverviewMetrics {
+  return {
+    title: 'Ringkasan Nasional',
+    shortName: 'Indonesia',
+    scope: 'national',
+    entityId: 'ID',
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—'
+  }
+}
+
+function buildProvinceMetrics(code: string): OverviewMetrics {
+  const prov = INDONESIA_PROVINCES.find(p => p.code === code) ?? INDONESIA_PROVINCES[10]!
+  return {
+    title: `Provinsi ${prov.name}`,
+    shortName: prov.name,
+    scope: 'province',
+    entityId: prov.code,
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—'
+  }
+}
+
+function buildAsnMetrics(asnCode: string): OverviewMetrics {
+  const asn = INDONESIA_ASNS.find(a => a.code === asnCode)
+  return {
+    title: asn ? `AS${asn.code} — ${asn.name}` : `AS${asnCode}`,
+    shortName: `AS${asnCode}`,
+    scope: 'asn',
+    entityId: asnCode,
+    bgpCount: 0,
+    bgpPct: 0,
+    probingCount: 0,
+    probingPct: 0,
+    medianRtt: 0,
+    rttP10: 0,
+    rttP90: 0,
+    lossPct: 0,
+    downloadMbps: 0,
+    uploadMbps: 0,
+    jitterMs: 0,
+    httpDelta: '—',
+    bgpEvents: 0,
+    ddosLevel: '—'
+  }
+}
+
+export function buildBaselineMetrics(scope: ScopeMode, entityId: string): OverviewMetrics {
+  if (scope === 'province') return buildProvinceMetrics(entityId)
+  if (scope === 'asn') return buildAsnMetrics(entityId)
+  return buildNationalMetrics()
+}
+
+export function createEmptySeries(): {
+  connectivity: SignalSeries
+  probingDetails: ProbingDetailsSeries
+  radarTraffic: RadarTrafficSeries
+} {
+  return {
+    connectivity: {
+      labels: [],
+      gtr: [],
+      telescope: [],
+      bgp: [],
+      probing: [],
+      mozilla: []
+    },
+    probingDetails: {
+      labels: [],
+      rttP10: [],
+      rttBand: [],
+      rttMedian: [],
+      lossPct: []
+    },
+    radarTraffic: {
+      labels: [],
+      totalBytesDelta: [],
+      httpBytesDelta: [],
+      httpRequestsDelta: []
+    }
+  }
+}
