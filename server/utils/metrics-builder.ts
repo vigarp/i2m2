@@ -6,7 +6,6 @@ import type {
   SignalSeries
 } from '../../shared/types/health'
 import { INDONESIA_ASNS, INDONESIA_PROVINCES } from '../../shared/constants/indonesia'
-import { classifyHealthStatus } from './health-score'
 
 function buildNationalMetrics(): OverviewMetrics {
   return {
@@ -14,8 +13,6 @@ function buildNationalMetrics(): OverviewMetrics {
     shortName: 'Indonesia',
     scope: 'national',
     entityId: 'ID',
-    health: 0,
-    status: classifyHealthStatus(0),
     bgpCount: 0,
     bgpPct: 0,
     probingCount: 0,
@@ -40,8 +37,6 @@ function buildProvinceMetrics(code: string): OverviewMetrics {
     shortName: prov.name,
     scope: 'province',
     entityId: prov.code,
-    health: 0,
-    status: classifyHealthStatus(0),
     bgpCount: 0,
     bgpPct: 0,
     probingCount: 0,
@@ -66,8 +61,6 @@ function buildAsnMetrics(asnCode: string): OverviewMetrics {
     shortName: `AS${asnCode}`,
     scope: 'asn',
     entityId: asnCode,
-    health: 0,
-    status: classifyHealthStatus(0),
     bgpCount: 0,
     bgpPct: 0,
     probingCount: 0,

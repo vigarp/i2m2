@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import * as echarts from 'echarts'
 import type { KpiKey, MapSubMetric, ProvinceSummary } from '~~/shared/types/health'
-import { getHealthLevel, LEVEL_HEX } from '~~/shared/utils/levels'
+import { LEVEL_HEX } from '~~/shared/utils/levels'
 import { useTheme } from '~/composables/useTheme'
 
 const props = defineProps<{
   provinces: ProvinceSummary[]
-  activeKpi: KpiKey
+  activeKpi: KpiKey | null
   subMetric: MapSubMetric
   selectedProvinceCode: string | null
   downloadMbps?: number
@@ -23,7 +23,7 @@ const chartRef = ref<HTMLDivElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
 let mapRegistered = false
 
-type MapDimension = 'health' | 'bgpPct' | 'probingPct' | 'latency' | 'loss'
+type MapDimension = 'none' | 'bgpPct' | 'probingPct' | 'latency' | 'loss'
 
 const activeDimension = computed<MapDimension>(() => {
   if (props.activeKpi === 'bgp') return 'bgpPct'
@@ -31,20 +31,20 @@ const activeDimension = computed<MapDimension>(() => {
   if (props.activeKpi === 'latency_loss') {
     return props.subMetric === 'loss' ? 'loss' : 'latency'
   }
-  return 'health'
+  return 'none'
 })
 
 const cardTitle = computed(() => {
   const dim = activeDimension.value
-  if (props.activeKpi === 'traffic_quality') return 'Peta Kesehatan Nasional'
   if (dim === 'probingPct') return 'Peta Active Probing (% Up)'
   if (dim === 'bgpPct') return 'Peta BGP Visibility (%)'
   if (dim === 'latency') return 'Peta Median RTT Latency (ms)'
   if (dim === 'loss') return 'Peta Probe/Response Loss (%)'
-  return 'Peta Health Score'
+  return 'Peta Wilayah Indonesia'
 })
 
-function buildVisualMap(dim: MapDimension): Record<string, unknown> {
+function buildVisualMap(dim: MapDimension): Record<string, unknown> | undefined {
+  if (dim === 'none') return undefined
   if (dim === 'probingPct') {
     return {
       type: 'piecewise',
@@ -75,22 +75,11 @@ function buildVisualMap(dim: MapDimension): Record<string, unknown> {
       inRange: { color: [LEVEL_HEX.ok, LEVEL_HEX.warn, LEVEL_HEX.down] }
     }
   }
-  if (dim === 'loss') {
-    return {
-      show: false,
-      min: 30,
-      max: 65,
-      inRange: { color: [LEVEL_HEX.ok, LEVEL_HEX.warn, LEVEL_HEX.down] }
-    }
-  }
   return {
-    type: 'piecewise',
     show: false,
-    pieces: [
-      { min: 85, max: 100, color: LEVEL_HEX.ok },
-      { min: 65, max: 84, color: LEVEL_HEX.warn },
-      { min: 0, max: 64, color: LEVEL_HEX.down }
-    ]
+    min: 30,
+    max: 65,
+    inRange: { color: [LEVEL_HEX.ok, LEVEL_HEX.warn, LEVEL_HEX.down] }
   }
 }
 
@@ -99,7 +88,7 @@ function getProvinceMetricValue(p: ProvinceSummary, dim: MapDimension): number |
   if (dim === 'bgpPct') return p.bgpPct
   if (dim === 'latency') return p.medianRtt
   if (dim === 'loss') return p.lossPct
-  return p.health
+  return null
 }
 
 function formatCount(val: number | null): string {
@@ -127,7 +116,6 @@ function formatProvinceTooltip(p: ProvinceSummary, dim: MapDimension): string {
   if (dim === 'loss') {
     return `${header}<div>Probe/Response Loss: <b>${formatPct(p.lossPct)}</b></div>`
   }
-  const scoreColor = p.health !== null ? LEVEL_HEX[getHealthLevel(p.health)] : '#94a3b8'
   const trafficRow =
     typeof props.downloadMbps === 'number' && props.httpDelta
       ? `<div>Traffic &amp; IQI (ID): <b>${props.downloadMbps} Mbps</b> • HTTP Δ: <b>${props.httpDelta}</b></div>`
@@ -137,8 +125,7 @@ function formatProvinceTooltip(p: ProvinceSummary, dim: MapDimension): string {
     `<div>BGP: <b>${formatPct(p.bgpPct)}</b> (${formatCount(p.bgpCount)} /24s)</div>`,
     `<div>Probing: <b>${formatPct(p.probingPct)}</b> (${formatCount(p.probingCount)} /24s)</div>`,
     `<div>RTT &amp; Loss: <b>${p.medianRtt !== null ? `${p.medianRtt} ms` : '—'}</b> • Loss: <b>${formatPct(p.lossPct)}</b></div>`,
-    trafficRow,
-    `<div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.3);font-weight:700;font-size:13px;color:${scoreColor};">Health Score: ${p.health !== null ? `${p.health}/100` : '—'}</div>`
+    trafficRow
   ].join('')
 }
 
@@ -229,17 +216,29 @@ function renderChart() {
     : undefined
 
   const emptyAreaColor = isDark.value ? '#334155' : '#cbd5e1'
+  const neutralAreaColor = isDark.value ? '#3b506b' : '#bfdbfe'
+  const selectedNeutralColor = isDark.value ? '#3b82f6' : '#60a5fa'
 
   const seriesData = props.provinces.map(p => {
     const val = getProvinceMetricValue(p, dim)
     const isSelected = props.selectedProvinceCode === p.code
     const hasVal = val !== null && p.hasData
+    const areaColor =
+      dim === 'none'
+        ? isSelected
+          ? selectedNeutralColor
+          : p.hasData
+            ? neutralAreaColor
+            : emptyAreaColor
+        : hasVal
+          ? undefined
+          : emptyAreaColor
     return {
       name: p.name,
       value: hasVal ? val : undefined,
       prov: p,
       itemStyle: {
-        areaColor: hasVal ? undefined : emptyAreaColor,
+        areaColor,
         borderColor: isSelected ? selectedBorder : borderColor,
         borderWidth: isSelected ? 2.2 : 0.9
       }
@@ -511,15 +510,7 @@ watch(
           <span>Probe/Response Loss (%): rendah → tinggi</span>
         </template>
         <template v-else>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-2.5 rounded-xs bg-emerald-400" />Sehat (85–100)
-          </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-2.5 rounded-xs bg-amber-400" />Degraded (65–84)
-          </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-2.5 rounded-xs bg-rose-400" />Outage (&lt;65)
-          </span>
+          <span>Klik kartu BGP, Probing, atau RTT &amp; Loss untuk memfilter warna peta</span>
         </template>
       </div>
       <span>Geometri: IODA Natural Earth</span>

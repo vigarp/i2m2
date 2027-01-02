@@ -1,7 +1,6 @@
 import type { ProvinceSummary } from '../../../shared/types/health'
 import { INDONESIA_PROVINCES } from '../../../shared/constants/indonesia'
 import { getCachedValue, setCachedValue } from '../../utils/cache'
-import { computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
 
 export const PROVINCES_CACHE_KEY = 'ioda:provinces:live:24h'
@@ -45,19 +44,10 @@ export default defineEventHandler(async (event): Promise<ProvincesHealthResponse
           typeof sig.latestLossPct === 'number' ? Number(sig.latestLossPct.toFixed(1)) : null
 
         const hasData = bgpCount !== null || probingCount !== null || medianRtt !== null
-        const health =
-          hasData && bgpPct !== null && probingPct !== null
-            ? computeHealthScore({
-                bgpPct,
-                probingPct,
-                lossPct: lossPct ?? 0
-              })
-            : null
 
         return {
           ...prov,
           hasData,
-          health,
           bgpCount,
           bgpPct,
           probingCount,

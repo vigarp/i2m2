@@ -2,7 +2,6 @@ import type { AsnSummary } from '../../../shared/types/health'
 import { INDONESIA_ASNS } from '../../../shared/constants/indonesia'
 import { getCachedValue, setCachedValue } from '../../utils/cache'
 import { fetchCloudflareRadarSummary } from '../../utils/cloudflare-radar'
-import { computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
 
 export const ASNS_CACHE_KEY = 'ioda-radar:asns:live:24h'
@@ -66,19 +65,10 @@ export default defineEventHandler(async (event): Promise<AsnsHealthResponse> => 
 
         const hasData =
           bgpCount !== null || probingCount !== null || medianRtt !== null || downloadMbps !== null
-        const health =
-          bgpPct !== null && probingPct !== null
-            ? computeHealthScore({
-                bgpPct,
-                probingPct,
-                lossPct: lossPct ?? 0
-              })
-            : null
 
         return {
           ...asn,
           hasData,
-          health,
           bgpCount,
           bgpPct,
           probingCount,

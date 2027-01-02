@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import type { AsnSummary, ProvinceSummary, ScopeMode } from '~~/shared/types/health'
-import { PROVINCE_REGION_CODES } from '~~/shared/constants/indonesia'
+import type { AsnSummary, ScopeMode } from '~~/shared/types/health'
 
-const props = defineProps<{
+defineProps<{
   scope: ScopeMode
   entityId: string
-  provinces: ProvinceSummary[]
   asns: AsnSummary[]
 }>()
 
@@ -13,23 +11,6 @@ const emit = defineEmits<{
   'update:scope': [value: ScopeMode]
   'update:entityId': [value: string]
 }>()
-
-const geoScopes: Array<{ value: ScopeMode; label: string }> = [
-  { value: 'national', label: 'Nasional' },
-  { value: 'province', label: 'By Provinsi' }
-]
-
-const networkScopes: Array<{ value: ScopeMode; label: string }> = [
-  { value: 'asn', label: 'By ASN' }
-]
-
-const sortedProvinces = computed(() =>
-  [...props.provinces].sort((a, b) => {
-    const codeA = PROVINCE_REGION_CODES[a.code] ?? '99'
-    const codeB = PROVINCE_REGION_CODES[b.code] ?? '99'
-    return codeA.localeCompare(codeB)
-  })
-)
 
 const asnSearch = ref('')
 const asnResults = ref<Array<{ code: string; name: string }>>([])
@@ -86,92 +67,71 @@ const onSelectChange = (event: Event) => {
       role="tablist"
       aria-label="Filter Scope"
     >
-      <!-- Group 1: Wilayah (Map View) -->
-      <div class="inline-flex items-center gap-1" title="Tampilan Peta Wilayah">
-        <span class="pl-1.5 pr-0.5 text-(--muted)" aria-hidden="true">
-          <svg
-            class="size-3.5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
-            <circle cx="12" cy="10" r="3" />
-          </svg>
-        </span>
-        <button
-          v-for="item in geoScopes"
-          :key="item.value"
-          type="button"
-          role="tab"
-          :aria-selected="scope === item.value"
-          class="mk-subtab py-1.5! px-3! text-xs!"
-          :class="{ 'mk-subtab-active': scope === item.value }"
-          @click="emit('update:scope', item.value)"
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="scope === 'national'"
+        class="mk-subtab py-1.5! px-3! text-xs! inline-flex items-center gap-1.5"
+        :class="{ 'mk-subtab-active': scope === 'national' }"
+        @click="emit('update:scope', 'national')"
+      >
+        <svg
+          class="size-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          {{ item.label }}
-        </button>
-      </div>
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+        Nasional
+      </button>
 
-      <span class="hidden sm:block w-px h-5 bg-(--border) mx-1" aria-hidden="true" />
+      <span class="w-px h-5 bg-(--border) mx-0.5" aria-hidden="true" />
 
-      <!-- Group 2: Jaringan (ASN Comparison View) -->
-      <div class="inline-flex items-center gap-1" title="Tampilan Perbandingan Jaringan / ASN">
-        <span class="pl-1.5 pr-0.5 text-(--muted)" aria-hidden="true">
-          <svg
-            class="size-3.5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <rect x="9" y="2" width="6" height="6" rx="1" />
-            <rect x="2" y="16" width="6" height="6" rx="1" />
-            <rect x="16" y="16" width="6" height="6" rx="1" />
-            <path d="M12 8v4" />
-            <path d="M5 16v-4h14v4" />
-          </svg>
-        </span>
-        <button
-          v-for="item in networkScopes"
-          :key="item.value"
-          type="button"
-          role="tab"
-          :aria-selected="scope === item.value"
-          class="mk-subtab py-1.5! px-3! text-xs!"
-          :class="{ 'mk-subtab-active': scope === item.value }"
-          @click="emit('update:scope', item.value)"
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="scope === 'asn'"
+        class="mk-subtab py-1.5! px-3! text-xs! inline-flex items-center gap-1.5"
+        :class="{ 'mk-subtab-active': scope === 'asn' }"
+        @click="emit('update:scope', 'asn')"
+      >
+        <svg
+          class="size-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          {{ item.label }}
-        </button>
-      </div>
+          <rect x="9" y="2" width="6" height="6" rx="1" />
+          <rect x="2" y="16" width="6" height="6" rx="1" />
+          <rect x="16" y="16" width="6" height="6" rx="1" />
+          <path d="M12 8v4" />
+          <path d="M5 16v-4h14v4" />
+        </svg>
+        By ASN
+      </button>
     </div>
 
     <select
-      v-if="scope !== 'national'"
+      v-if="scope === 'asn'"
       :value="entityId"
-      aria-label="Pilih entitas"
+      aria-label="Pilih ASN"
       class="w-full sm:w-auto sm:min-w-56 px-3 py-1.5 rounded-lg text-xs font-medium bg-(--surface) text-(--text) border border-(--border) focus:outline-none focus:border-(--accent)"
       @change="onSelectChange"
     >
-      <template v-if="scope === 'province'">
-        <option v-for="p in sortedProvinces" :key="p.code" :value="p.code">
-          {{ p.health !== null ? `${p.name} (${p.health}/100)` : p.name }}
-        </option>
-      </template>
-      <template v-else>
-        <option v-if="!asns.some(a => a.code === entityId)" :value="entityId">
-          AS{{ entityId }}
-        </option>
-        <option v-for="a in asns" :key="a.code" :value="a.code">
-          AS{{ a.code }} — {{ a.name }}
-        </option>
-      </template>
+      <option v-if="!asns.some(a => a.code === entityId)" :value="entityId">
+        AS{{ entityId }}
+      </option>
+      <option v-for="a in asns" :key="a.code" :value="a.code">AS{{ a.code }} — {{ a.name }}</option>
     </select>
 
     <!-- Live IODA ASN Search -->

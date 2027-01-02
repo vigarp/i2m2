@@ -10,7 +10,6 @@ import type {
 import { PROVINCE_REGION_CODES } from '~~/shared/constants/indonesia'
 import {
   getBgpLevel,
-  getHealthLevel,
   getLatencyLevel,
   getLossLevel,
   getProbingLevel,
@@ -19,7 +18,7 @@ import {
 } from '~~/shared/utils/levels'
 
 const props = defineProps<{
-  activeKpi: KpiKey
+  activeKpi: KpiKey | null
   subMetric: MapSubMetric
   scope: ScopeMode
   entityId: string
@@ -36,7 +35,7 @@ const emit = defineEmits<{
 
 const searchQuery = ref('')
 
-type SidebarDimension = 'health' | 'bgpPct' | 'probingPct' | 'latency' | 'loss'
+type SidebarDimension = 'none' | 'bgpPct' | 'probingPct' | 'latency' | 'loss'
 
 const activeDim = computed<SidebarDimension>(() => {
   if (props.activeKpi === 'bgp') return 'bgpPct'
@@ -44,54 +43,51 @@ const activeDim = computed<SidebarDimension>(() => {
   if (props.activeKpi === 'latency_loss') {
     return props.subMetric === 'loss' ? 'loss' : 'latency'
   }
-  return 'health'
+  return 'none'
 })
 
-const isAsnMode = computed(() => props.activeKpi === 'traffic_quality' || props.scope === 'asn')
+const isAsnMode = computed(() => props.scope === 'asn')
+const showSortControls = computed(() => isAsnMode.value || activeDim.value !== 'none')
 
 const headerInfo = computed(() => {
   if (isAsnMode.value) {
-    const asnMap: Record<string, string> = {
-      health: 'Ranking Health Score — ASN',
+    const asnMap: Record<SidebarDimension, string> = {
+      none: 'Daftar ISP / ASN (Speed)',
       probingPct: 'Ranking Active Probing — ASN',
       bgpPct: 'Ranking BGP Visibility — ASN',
       latency: 'Ranking RTT Latency — ASN',
       loss: 'Ranking Packet Loss — ASN'
     }
     return {
-      title:
-        props.activeKpi === 'traffic_quality'
-          ? 'Ranking Kualitas & Speed — ASN'
-          : (asnMap[activeDim.value] ?? 'Ranking ASN'),
+      title: asnMap[activeDim.value],
       placeholder: 'Cari ASN atau nama ISP...'
     }
   }
-  const map: Record<string, string> = {
-    health: 'Ranking Health Score',
+  const map: Record<SidebarDimension, string> = {
+    none: 'Daftar Provinsi',
     probingPct: 'Ranking Active Probing',
     bgpPct: 'Ranking BGP Visibility',
     latency: 'Ranking RTT Latency',
     loss: 'Ranking Packet Loss'
   }
   return {
-    title: map[activeDim.value] ?? 'Ranking Health Score',
+    title: map[activeDim.value],
     placeholder: 'Cari nama provinsi...'
   }
 })
 
 function asnMetric(a: AsnSummary): number | null {
-  if (props.activeKpi === 'traffic_quality') return a.downloadMbps
   if (activeDim.value === 'probingPct') return a.probingPct
   if (activeDim.value === 'bgpPct') return a.bgpPct
   if (activeDim.value === 'latency') return a.medianRtt
   if (activeDim.value === 'loss') return a.lossPct
-  return a.health
+  return a.downloadMbps
 }
 
 function formatAsnMetric(a: AsnSummary): string {
   const val = asnMetric(a)
   if (val === null) return '—'
-  if (props.activeKpi === 'traffic_quality') return `${val} Mbps`
+  if (activeDim.value === 'none') return `${val} Mbps`
   if (
     activeDim.value === 'probingPct' ||
     activeDim.value === 'bgpPct' ||
@@ -99,13 +95,12 @@ function formatAsnMetric(a: AsnSummary): string {
   ) {
     return `${val}%`
   }
-  if (activeDim.value === 'latency') return `${val} ms`
-  return `${val}`
+  return `${val} ms`
 }
 
 function asnSubtitle(a: AsnSummary): string {
   if (!a.hasData) return 'Memuat data live...'
-  if (props.activeKpi === 'traffic_quality') {
+  if (activeDim.value === 'none') {
     return a.uploadMbps !== null ? `Up ${a.uploadMbps} Mbps` : '—'
   }
   if (activeDim.value === 'bgpPct') {
@@ -115,19 +110,17 @@ function asnSubtitle(a: AsnSummary): string {
     return a.probingCount !== null ? `${a.probingCount.toLocaleString('id-ID')} /24s up` : '—'
   }
   if (activeDim.value === 'latency') return a.lossPct !== null ? `Loss ${a.lossPct}%` : '—'
-  if (activeDim.value === 'loss') return a.medianRtt !== null ? `Median RTT ${a.medianRtt} ms` : '—'
-  return `BGP ${a.bgpPct ?? '—'}% • Probing ${a.probingPct ?? '—'}%`
+  return a.medianRtt !== null ? `Median RTT ${a.medianRtt} ms` : '—'
 }
 
 function asnBadgeClass(a: AsnSummary): string {
   const val = asnMetric(a)
   if (val === null) return 'bg-(--bg) text-(--muted) border border-(--border)'
-  if (props.activeKpi === 'traffic_quality') return levelToBadgeClass(getSpeedLevel(val))
   if (activeDim.value === 'probingPct') return levelToBadgeClass(getProbingLevel(val))
   if (activeDim.value === 'bgpPct') return levelToBadgeClass(getBgpLevel(val))
   if (activeDim.value === 'latency') return levelToBadgeClass(getLatencyLevel(val))
   if (activeDim.value === 'loss') return levelToBadgeClass(getLossLevel(val))
-  return levelToBadgeClass(getHealthLevel(val))
+  return levelToBadgeClass(getSpeedLevel(val))
 }
 
 const filteredAsns = computed(() => {
@@ -151,7 +144,7 @@ function provinceMetric(p: ProvinceSummary): number | null {
   if (activeDim.value === 'bgpPct') return p.bgpPct
   if (activeDim.value === 'latency') return p.medianRtt
   if (activeDim.value === 'loss') return p.lossPct
-  return p.health
+  return null
 }
 
 function formatProvinceMetric(p: ProvinceSummary): string {
@@ -164,8 +157,7 @@ function formatProvinceMetric(p: ProvinceSummary): string {
   ) {
     return `${val}%`
   }
-  if (activeDim.value === 'latency') return `${val} ms`
-  return `${val}`
+  return `${val} ms`
 }
 
 function provinceSubtitle(p: ProvinceSummary): string {
@@ -191,14 +183,13 @@ function provinceBadgeClass(p: ProvinceSummary): string {
   if (activeDim.value === 'probingPct') return levelToBadgeClass(getProbingLevel(val))
   if (activeDim.value === 'bgpPct') return levelToBadgeClass(getBgpLevel(val))
   if (activeDim.value === 'latency') return levelToBadgeClass(getLatencyLevel(val))
-  if (activeDim.value === 'loss') return levelToBadgeClass(getLossLevel(val))
-  return levelToBadgeClass(getHealthLevel(val))
+  return levelToBadgeClass(getLossLevel(val))
 }
 
 const filteredProvinces = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   const list = props.provinces.filter(p => !q || p.name.toLowerCase().includes(q))
-  if (props.sortMode === 'name') {
+  if (activeDim.value === 'none' || props.sortMode === 'name') {
     return list.sort((a, b) => {
       const codeA = PROVINCE_REGION_CODES[a.code] ?? '99'
       const codeB = PROVINCE_REGION_CODES[b.code] ?? '99'
@@ -244,6 +235,7 @@ const sortOptions = computed<Array<{ value: SortMode; label: string }>>(() => [
         class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-(--surface) text-(--text) border border-(--border) focus:outline-none focus:border-(--accent)"
       />
       <fieldset
+        v-if="showSortControls"
         class="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-(--surface) border border-(--border) shrink-0"
         aria-label="Urutkan daftar"
       >
@@ -364,7 +356,11 @@ const sortOptions = computed<Array<{ value: SortMode; label: string }>>(() => [
               {{ provinceSubtitle(p) }}
             </div>
           </div>
-          <span class="mk-badge shrink-0" :class="provinceBadgeClass(p)">
+          <span
+            v-if="activeDim !== 'none'"
+            class="mk-badge shrink-0"
+            :class="provinceBadgeClass(p)"
+          >
             {{ formatProvinceMetric(p) }}
           </span>
         </button>

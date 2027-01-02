@@ -6,12 +6,6 @@ export const LEVEL_HEX: Record<MetricLevel, string> = {
   down: '#f87171'
 }
 
-export function getHealthLevel(score: number): MetricLevel {
-  if (score >= 85) return 'ok'
-  if (score >= 65) return 'warn'
-  return 'down'
-}
-
 export function getBgpLevel(pct: number): MetricLevel {
   if (pct >= 97) return 'ok'
   if (pct >= 90) return 'warn'

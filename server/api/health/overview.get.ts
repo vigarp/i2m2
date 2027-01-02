@@ -13,7 +13,6 @@ import {
   fetchCloudflareRadarSummary
 } from '../../utils/cloudflare-radar'
 import { getCachedValue } from '../../utils/cache'
-import { classifyHealthStatus, computeHealthScore } from '../../utils/health-score'
 import { fetchIodaSignals } from '../../utils/ioda'
 import { fetchAsnPeeringProfile } from '../../utils/ixp-peering'
 import { buildBaselineMetrics, createEmptySeries } from '../../utils/metrics-builder'
@@ -166,14 +165,6 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
     cfRadarLive = true
   }
 
-  metrics.health = computeHealthScore({
-    bgpPct: metrics.bgpPct,
-    probingPct: metrics.probingPct,
-    lossPct: metrics.lossPct,
-    hasActiveOutage: Boolean(metrics.outageNote)
-  })
-  metrics.status = classifyHealthStatus(metrics.health)
-
   const cachedProvinces = getCachedValue<ProvincesHealthResponse>(PROVINCES_CACHE_KEY)
   const baseProvinces = cachedProvinces?.provinces ?? INDONESIA_PROVINCES
 
@@ -182,7 +173,6 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
       return {
         ...p,
         hasData: true,
-        health: metrics.health,
         bgpCount: metrics.bgpCount,
         bgpPct: metrics.bgpPct,
         probingCount: metrics.probingCount,
@@ -202,7 +192,6 @@ export default defineEventHandler(async (event): Promise<OverviewResponse> => {
       return {
         ...a,
         hasData: true,
-        health: metrics.health,
         bgpCount: primaryIoda ? metrics.bgpCount : a.bgpCount,
         bgpPct: primaryIoda ? metrics.bgpPct : a.bgpPct,
         probingCount: primaryIoda ? metrics.probingCount : a.probingCount,

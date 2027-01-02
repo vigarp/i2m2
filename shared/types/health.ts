@@ -1,7 +1,7 @@
 export type ScopeMode = 'national' | 'province' | 'asn'
 export type TimeRange = '24h' | '48h' | '7d'
 export type HealthStatus = 'healthy' | 'degraded' | 'outage'
-export type KpiKey = 'health' | 'bgp' | 'probing' | 'latency_loss' | 'traffic_quality'
+export type KpiKey = 'bgp' | 'probing' | 'latency_loss'
 export type MapSubMetric = 'latency' | 'loss'
 export type SortMode = 'asc' | 'desc' | 'name'
 export type ChartViewMode = 'stacked' | 'overlay'
@@ -12,7 +12,6 @@ export interface ProvinceSummary {
   name: string
   regionCode: string
   hasData: boolean
-  health: number | null
   bgpCount: number | null
   bgpPct: number | null
   probingCount: number | null
@@ -26,7 +25,6 @@ export interface AsnSummary {
   code: string
   name: string
   hasData: boolean
-  health: number | null
   bgpCount: number | null
   bgpPct: number | null
   probingCount: number | null
@@ -151,8 +149,6 @@ export interface OverviewMetrics {
   shortName: string
   scope: ScopeMode
   entityId: string
-  health: number
-  status: HealthStatus
   bgpCount: number
   bgpPct: number
   probingCount: number

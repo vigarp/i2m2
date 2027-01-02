@@ -116,7 +116,6 @@ export const INDONESIA_PROVINCES: ProvinceSummary[] = Object.entries(PROVINCE_RE
       name: names[code] ?? code,
       regionCode,
       hasData: false,
-      health: null,
       bgpCount: null,
       bgpPct: null,
       probingCount: null,
@@ -151,7 +150,6 @@ const ASN_METADATA: Array<{ code: string; name: string }> = [
 export const INDONESIA_ASNS: AsnSummary[] = ASN_METADATA.map(item => ({
   ...item,
   hasData: false,
-  health: null,
   bgpCount: null,
   bgpPct: null,
   probingCount: null,

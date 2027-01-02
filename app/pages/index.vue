@@ -17,17 +17,22 @@ const router = useRouter()
 const VALID_SCOPES: ScopeMode[] = ['national', 'province', 'asn']
 const VALID_RANGES: TimeRange[] = ['24h', '48h', '7d']
 const VALID_TABS: DashboardTab[] = ['overview', 'regional-outages', 'asn-outages', 'ixp-peering']
-const VALID_KPIS: KpiKey[] = ['health', 'bgp', 'probing', 'latency_loss', 'traffic_quality']
+const VALID_KPIS: KpiKey[] = ['bgp', 'probing', 'latency_loss']
 
 function pickQuery<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T {
   const val = typeof raw === 'string' ? raw : ''
   return (allowed as readonly string[]).includes(val) ? (val as T) : fallback
 }
 
+function pickOptionalQuery<T extends string>(raw: unknown, allowed: readonly T[]): T | null {
+  const val = typeof raw === 'string' ? raw : ''
+  return (allowed as readonly string[]).includes(val) ? (val as T) : null
+}
+
 const initialScope = pickQuery(route.query.scope, VALID_SCOPES, 'national')
 const initialRange = pickQuery(route.query.range, VALID_RANGES, '24h')
 const initialTab = pickQuery(route.query.tab, VALID_TABS, 'overview')
-const initialKpi = pickQuery(route.query.kpi, VALID_KPIS, 'health')
+const initialKpi = pickOptionalQuery(route.query.kpi, VALID_KPIS)
 const rawId = typeof route.query.id === 'string' ? route.query.id.trim() : ''
 const initialId =
   initialScope === 'national'
@@ -43,13 +48,15 @@ range.value = initialRange
 const scope = ref<ScopeMode>(initialScope)
 const entityId = ref<string>(initialId)
 const activeTab = ref<DashboardTab>(initialTab)
-const activeKpi = ref<KpiKey>(initialKpi)
-function defaultSortModeForKpi(kpi: KpiKey): SortMode {
-  return kpi === 'latency_loss' || kpi === 'traffic_quality' ? 'desc' : 'asc'
+const activeKpi = ref<KpiKey | null>(initialKpi)
+function defaultSortModeForState(nextScope: ScopeMode, kpi: KpiKey | null): SortMode {
+  if (kpi === null) return nextScope === 'asn' ? 'desc' : 'name'
+  if (kpi === 'latency_loss') return 'desc'
+  return 'asc'
 }
 
 const subMetric = ref<MapSubMetric>('latency')
-const sortMode = ref<SortMode>(defaultSortModeForKpi(initialKpi))
+const sortMode = ref<SortMode>(defaultSortModeForState(initialScope, initialKpi))
 
 watch(
   [scope, entityId, activeKpi, activeTab, range],
@@ -59,7 +66,7 @@ watch(
       query.scope = scope.value
       query.id = entityId.value
     }
-    if (activeKpi.value !== 'health') query.kpi = activeKpi.value
+    if (activeKpi.value) query.kpi = activeKpi.value
     if (activeTab.value !== 'overview') query.tab = activeTab.value
     if (range.value !== '24h') query.range = range.value
     router.replace({ query })
@@ -140,26 +147,33 @@ function onScopeChange(nextScope: ScopeMode) {
   if (nextScope === 'national') entityId.value = 'ID'
   else if (nextScope === 'province') entityId.value = '1719'
   else entityId.value = '7713'
+  sortMode.value = defaultSortModeForState(nextScope, activeKpi.value)
 }
 
 function selectProvince(code: string) {
   activeTab.value = 'overview'
   scope.value = 'province'
   entityId.value = code
+  sortMode.value = defaultSortModeForState('province', activeKpi.value)
 }
 
 function selectAsn(code: string) {
   activeTab.value = 'overview'
   scope.value = 'asn'
   entityId.value = code
+  sortMode.value = defaultSortModeForState('asn', activeKpi.value)
 }
 
 function onSelectKpi(kpi: KpiKey) {
-  activeKpi.value = kpi
-  if (kpi === 'latency_loss') {
-    subMetric.value = 'latency'
+  if (activeKpi.value === kpi) {
+    activeKpi.value = null
+  } else {
+    activeKpi.value = kpi
+    if (kpi === 'latency_loss') {
+      subMetric.value = 'latency'
+    }
   }
-  sortMode.value = defaultSortModeForKpi(kpi)
+  sortMode.value = defaultSortModeForState(scope.value, activeKpi.value)
 }
 
 const activeAsnOutageCount = computed(
@@ -363,7 +377,6 @@ const cfUpdatedTitle = computed(() => {
       <ScopeFilterBar
         :scope="scope"
         :entity-id="entityId"
-        :provinces="mergedProvinces"
         :asns="mergedAsns"
         @update:scope="onScopeChange"
         @update:entity-id="val => (entityId = val)"
@@ -403,12 +416,11 @@ const cfUpdatedTitle = computed(() => {
             <div class="lg:col-span-8 min-h-0 lg:h-full">
               <ClientOnly>
                 <SpeedComparisonCard
-                  v-if="activeKpi === 'traffic_quality' || scope === 'asn'"
+                  v-if="scope === 'asn'"
                   :asns="mergedAsns"
-                  :scope="scope"
                   :active-kpi="activeKpi"
                   :sub-metric="subMetric"
-                  :selected-asn-codes="scope === 'asn' ? [entityId] : []"
+                  :selected-asn-codes="[entityId]"
                   @select-asn="selectAsn"
                   @update:sub-metric="val => (subMetric = val)"
                 />

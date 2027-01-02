@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import * as echarts from 'echarts'
-import type { AsnSummary, KpiKey, MapSubMetric, ScopeMode } from '~~/shared/types/health'
+import type { AsnSummary, KpiKey, MapSubMetric } from '~~/shared/types/health'
 import {
   getBgpLevel,
-  getHealthLevel,
   getLatencyLevel,
   getLossLevel,
   getProbingLevel,
@@ -14,8 +13,7 @@ import { useTheme } from '~/composables/useTheme'
 
 const props = defineProps<{
   asns: AsnSummary[]
-  scope: ScopeMode
-  activeKpi: KpiKey
+  activeKpi: KpiKey | null
   subMetric: MapSubMetric
   selectedAsnCodes: string[]
 }>()
@@ -29,7 +27,7 @@ const { isDark } = useTheme()
 const chartRef = ref<HTMLDivElement | null>(null)
 let chart: echarts.ECharts | null = null
 
-type ChartDim = 'health' | 'bgpPct' | 'probingPct' | 'latency' | 'loss' | 'speed'
+type ChartDim = 'bgpPct' | 'probingPct' | 'latency' | 'loss' | 'speed'
 
 const activeDim = computed<ChartDim>(() => {
   if (props.activeKpi === 'bgp') return 'bgpPct'
@@ -37,8 +35,7 @@ const activeDim = computed<ChartDim>(() => {
   if (props.activeKpi === 'latency_loss') {
     return props.subMetric === 'loss' ? 'loss' : 'latency'
   }
-  if (props.activeKpi === 'traffic_quality') return 'speed'
-  return 'health'
+  return 'speed'
 })
 
 function getValue(a: AsnSummary, dim: ChartDim): number | null {
@@ -46,8 +43,7 @@ function getValue(a: AsnSummary, dim: ChartDim): number | null {
   if (dim === 'probingPct') return a.probingPct
   if (dim === 'latency') return a.medianRtt
   if (dim === 'loss') return a.lossPct
-  if (dim === 'speed') return a.downloadMbps
-  return a.health
+  return a.downloadMbps
 }
 
 function getColor(a: AsnSummary, dim: ChartDim): string {
@@ -57,8 +53,7 @@ function getColor(a: AsnSummary, dim: ChartDim): string {
   if (dim === 'probingPct') return LEVEL_HEX[getProbingLevel(val)]
   if (dim === 'latency') return LEVEL_HEX[getLatencyLevel(val)]
   if (dim === 'loss') return LEVEL_HEX[getLossLevel(val)]
-  if (dim === 'speed') return LEVEL_HEX[getSpeedLevel(val)]
-  return LEVEL_HEX[getHealthLevel(val)]
+  return LEVEL_HEX[getSpeedLevel(val)]
 }
 
 const meta = computed(() => {
@@ -95,19 +90,11 @@ const meta = computed(() => {
       legend: ['Rendah (≤40%)', 'Sedang (41–50%)', 'Tinggi (>50%)']
     }
   }
-  if (dim === 'speed') {
-    return {
-      title: 'Perbandingan Download Speed — ASN (IQI)',
-      unit: ' Mbps',
-      source: 'Cloudflare Radar',
-      legend: ['Cepat (≥45 Mbps)', 'Sedang (25–44 Mbps)', 'Lambat (<25 Mbps)']
-    }
-  }
   return {
-    title: 'Perbandingan Health Score — ASN',
-    unit: '',
-    source: 'Komposit (IODA)',
-    legend: ['Sehat (85–100)', 'Degraded (65–84)', 'Outage (<65)']
+    title: 'Perbandingan Download Speed — ASN (IQI)',
+    unit: ' Mbps',
+    source: 'Cloudflare Radar',
+    legend: ['Cepat (≥45 Mbps)', 'Sedang (25–44 Mbps)', 'Lambat (<25 Mbps)']
   }
 })
 
@@ -154,7 +141,6 @@ function renderChart() {
           }
           return [
             `<div style="font-weight:700;font-size:13px;margin-bottom:3px;">AS${a.code} — ${a.name.split(' ')[0]}</div>`,
-            `<div>Health: <b>${fmt(a.health, '/100')}</b></div>`,
             `<div>BGP: <b>${fmt(a.bgpPct, '%')}</b> • Probing: <b>${fmt(a.probingPct, '%')}</b></div>`,
             `<div>RTT: <b>${fmt(a.medianRtt, ' ms')}</b> • Loss: <b>${fmt(a.lossPct, '%')}</b></div>`,
             `<div>Download: <b>${fmt(a.downloadMbps, ' Mbps')}</b> • Upload: <b>${fmt(a.uploadMbps, ' Mbps')}</b></div>`
@@ -164,10 +150,7 @@ function renderChart() {
       grid: { left: 82, right: 64, top: 18, bottom: 28 },
       xAxis: {
         type: 'value',
-        max:
-          dim === 'health' || dim === 'bgpPct' || dim === 'probingPct' || dim === 'loss'
-            ? 100
-            : undefined,
+        max: dim === 'bgpPct' || dim === 'probingPct' || dim === 'loss' ? 100 : undefined,
         axisLabel: { color: mutedColor, fontSize: 11, formatter: `{value}${unit}` },
         splitLine: { lineStyle: { type: 'dashed', color: splitColor } }
       },
@@ -254,12 +237,6 @@ watch(
     >
       <div class="flex items-center gap-2 min-w-0">
         <h2 class="text-sm font-semibold text-(--text) truncate">{{ meta.title }}</h2>
-        <span
-          v-if="scope === 'province' && activeKpi === 'traffic_quality'"
-          class="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-orange-500/10 text-orange-700 dark:text-orange-300"
-        >
-          Level Nasional &amp; ASN
-        </span>
       </div>
 
       <div
